@@ -20,13 +20,22 @@ export default function SpeakingReadingSetup({ onChange, disabled }: {
   const [json, setJson] = useState("");
   const [authorized, setAuthorized] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof SpeakingPassageImportSchema.parse>>();
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [importOpen, setImportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    void speakingApi.passages(controller.signal).then((result) => setPassages(result.passages))
-      .catch(() => { if (!controller.signal.aborted) setError("Passage catalog could not be opened. / 英文一覧を開けませんでした。"); });
+    void speakingApi.passages(controller.signal).then((result) => {
+      setPassages(result.passages);
+      if (!result.passages.length) setImportOpen(true);
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setError("Passage catalog could not be opened. / 英文一覧を開けませんでした。");
+        setImportOpen(true);
+      }
+    }).finally(() => { if (!controller.signal.aborted) setCatalogLoading(false); });
     return () => controller.abort();
   }, []);
   useEffect(() => {
@@ -57,16 +66,31 @@ export default function SpeakingReadingSetup({ onChange, disabled }: {
       setJson("");
       setAuthorized(false);
       setMessage(ja ? "英文を登録しました。" : "Passages saved.");
+      setImportOpen(false);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Passage import failed. / 英文を登録できませんでした。");
     } finally { setBusy(false); }
   };
   const selected = passages.find((item) => item.id === selection.passageId);
+  const total = rubric.reduce((sum, item) => sum + item.weight, 0);
+  const rubricValid = SpeakingReadingRubricSchema.safeParse(rubric).success;
 
-  return <fieldset disabled={busy || disabled} className="speaking-reading-card">
+  return <fieldset disabled={busy || disabled} className="speaking-reading-card speaking-reading-setup">
     <legend>{ja ? "音読チェックの課題" : "Read Aloud assignment"}</legend>
-    <details open={!passages.length || undefined}>
+    {catalogLoading ? <p role="status">{ja ? "英文一覧を読み込み中…" : "Loading passages…"}</p>
+      : passages.length ? <ReadingPassagePicker passages={passages} selection={selection} setSelection={setSelection} />
+        : <p>{ja ? "割り当てる英文を先に登録してください。" : "Import a passage before assigning it to your class."}</p>}
+    {selected && <details className="speaking-reading-disclosure"><summary>
+      {ja ? "課題の英文を確認" : "Confirm selected passage"} · {selected.title
+        ? <span lang="en">{selected.title}</span>
+        : <span>{ja ? `ユニット ${selected.unit}・パート ${selected.part}` : `Unit ${selected.unit}, Part ${selected.part}`}</span>} · v{selected.version}
+    </summary>
+      <p className="speaking-reading-passage" lang="en">{selected.text}</p>
+    </details>}
+    {message && <p className="speaking-reading-notice" role="status">{message}</p>}
+    <details className="speaking-reading-disclosure" open={importOpen} onToggle={(event) => setImportOpen(event.currentTarget.open)}>
       <summary>{ja ? "英文を登録する" : "Import passages"}</summary>
+      <div className="speaking-reading-form">
       <p>{ja ? "英文の共有許可を確認し、見出しと本文をプレビューしてください。" : "Preview the metadata and reference text. Import passages you have permission to share with your class."}</p>
       <label>{ja ? "JSON ファイル" : "JSON file"}
         <input type="file" accept=".json,application/json" onChange={async (event) => {
@@ -86,24 +110,23 @@ export default function SpeakingReadingSetup({ onChange, disabled }: {
         <ol>{preview.passages.map((passage, index) => <li key={index}><details><summary>
           {passage.grade} · {passage.textbook} · {passage.edition} · Unit {passage.unit} · Part {passage.part} {passage.title}
         </summary><p lang="en" className="speaking-reading-passage">{passage.text}</p></details></li>)}</ol>
-        <label>{ja ? "この英文をクラスと共有する許可があります。" : "I have permission to share these passages with my class."}
+        <label className="speaking-reading-check">
           <input type="checkbox" checked={authorized} onChange={(event) => setAuthorized(event.target.checked)} />
+          <span>{ja ? "この英文をクラスと共有する許可があります。" : "I have permission to share these passages with my class."}</span>
         </label>
         <button type="button" className="speaking-primary-button" disabled={!authorized} onClick={() => void save()}>{ja ? "英文を登録" : "Import validated passages"}</button>
       </>}
+      </div>
     </details>
     {error && <p className="speaking-error" role="alert">{error}</p>}
-    {message && <p role="status">{message}</p>}
-    <ReadingPassagePicker passages={passages} selection={selection} setSelection={setSelection} />
-    {selected && <details><summary>{ja ? "課題の英文を確認" : "Confirm selected passage"} · v{selected.version}</summary>
-      <p className="speaking-reading-passage" lang="en">{selected.text}</p>
-    </details>}
-    <details><summary>{ja ? "評価の配点を変更" : "Edit reading rubric weights"}</summary>
+    <details className="speaking-reading-disclosure"><summary>{ja ? "評価の配点を変更" : "Edit reading rubric weights"}</summary>
+      <div className="speaking-reading-selectors">
       {rubric.map(({ id, weight }) => <label key={id}>{speakingReadingCriteria[id][language]}
         <input type="number" min={0} max={100} value={weight} onChange={(event) => setRubric(rubric.map((item) =>
           item.id === id ? { ...item, weight: Number(event.target.value) } : item))} />
       </label>)}
-      <p>{ja ? "合計を100にしてください。0は評価対象外です。" : "Weights must total 100. A weight of 0 disables the criterion."}</p>
+      </div>
+      <p className={rubricValid ? "speaking-reading-meta" : "speaking-error"} role="status">{ja ? `合計 ${total}%（100%が必要です）。0は評価対象外です。` : `Total ${total}% of 100%. A weight of 0 disables the criterion.`}</p>
     </details>
   </fieldset>;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { alignSpeakingReading, SpeakingReadingTranscriptSchema, type SpeakingPassage, type SpeakingSession } from "@quizstrike/shared";
 import sampleCatalog from "../../../../../docs/examples/speakcheck-read-aloud.original.json";
 import { speakingApi } from "../../api/client";
@@ -18,27 +18,40 @@ export default function SpeakingReadAloud({ classroom, onJoin }: { classroom?: C
   const [selection, setSelection] = useState(emptyReadingSelection);
   const [confirmed, setConfirmed] = useState(false);
   const assignment = classroom?.session.readingAssignment;
-  const passage = assignment?.passage ?? originalReadingPassages.find((item) => item.id === selection.passageId);
-  return <main className="speaking-form-card speaking-reading-card speaking-reading-page">
-    <h1>{ja ? "音読チェック" : "Read Aloud"}</h1>
-    {!classroom && <>
-      <p>{ja ? "練習用のオリジナル英文を選んでください。先生の課題には参加コードを使います。" : "Choose an original practice passage. Use your class code to open a teacher assignment."}</p>
-      <button type="button" className="speaking-outline-button" onClick={onJoin}>{ja ? "コードで課題に参加" : "Join an assignment"}</button>
+  const passage = classroom ? assignment?.passage : originalReadingPassages.find((item) => item.id === selection.passageId);
+  const recordingId = useId();
+  const recordingAvailable = Boolean(passage && (classroom || confirmed));
+  return <main className="speaking-reading-page speaking-reading-flow">
+    <header className="speaking-reading-header">
+      <div>
+        <h1>{ja ? "音読チェック" : "Read Aloud"}</h1>
+        <p>{classroom
+          ? (ja ? "英文を読んだ録音を選んで提出しましょう。" : "Read the passage, then choose your recording.")
+          : (ja ? "練習する英文を選びましょう。" : "Choose a passage to practice.")}</p>
+      </div>
+      {!classroom && <button type="button" className="speaking-text-button" onClick={onJoin}>{ja ? "コードで課題に参加" : "Join an assignment"}</button>}
+      {classroom && recordingAvailable && <a href={`#${recordingId}`} className="speaking-text-button speaking-reading-panel-jump">{ja ? "録音ファイルへ" : "Go to recording"}</a>}
+    </header>
+    {!classroom && <section className="speaking-reading-panel">
       <ReadingPassagePicker passages={originalReadingPassages} selection={selection} setSelection={(next) => { setSelection(next); setConfirmed(false); }} />
-    </>}
-    {passage && <><p>{passage.textbook} · {ja ? `${passage.grade}年` : `Grade ${passage.grade}`} · Unit {passage.unit} · Part {passage.part}</p>
-      <h2>{passage.title ?? (ja ? "英文" : "Passage")}</h2>
-      <p lang="en" className="speaking-reading-passage">{passage.text}</p>
-      <ReadingModelAudio text={passage.text} label={ja ? "端末の読み上げ音声を聞く" : "Listen to device-generated speech"} />
-      {classroom || confirmed
-        ? <ReadingSubmission key={passage.id} passage={passage} classroom={classroom} />
-        : <button type="button" className="speaking-primary-button" onClick={() => setConfirmed(true)}>{ja ? "この英文で練習する" : "Practice this passage"}</button>}
-    </>}
+    </section>}
+    {passage && <div className={`speaking-reading-columns${recordingAvailable ? " has-recording" : ""}`}>
+      <section className="speaking-reading-panel">
+        <header>
+          <h2>{passage.title ?? (ja ? "英文" : "Passage")}</h2>
+          <p className="speaking-reading-meta">{passage.textbook} · {ja ? `${passage.grade}年` : `Grade ${passage.grade}`} · Unit {passage.unit} · Part {passage.part}</p>
+        </header>
+        <p lang="en" className="speaking-reading-passage">{passage.text}</p>
+        <ReadingModelAudio key={passage.id} text={passage.text} label={ja ? "英文を聞く" : "Listen to passage"} />
+        {!recordingAvailable && <div className="speaking-reading-actions"><button type="button" className="speaking-primary-button" onClick={() => setConfirmed(true)}>{ja ? "この英文で練習する" : "Practice this passage"}</button></div>}
+      </section>
+      {recordingAvailable && <ReadingSubmission key={passage.id} id={recordingId} passage={passage} classroom={classroom} />}
+    </div>}
     {classroom && !assignment && <p role="alert">{ja ? "課題の英文を開けません。先生に確認してください。" : "The assigned passage could not be opened. Ask your teacher."}</p>}
   </main>;
 }
 
-function ReadingSubmission({ passage, classroom }: { passage: SpeakingPassage; classroom?: Classroom }) {
+function ReadingSubmission({ id, passage, classroom }: { id: string; passage: SpeakingPassage; classroom?: Classroom }) {
   const { language } = useSiteTranslation();
   const ja = language === "ja";
   const [engine] = useState(() => new BrowserSpeechRecognizer());
@@ -52,6 +65,7 @@ function ReadingSubmission({ passage, classroom }: { passage: SpeakingPassage; c
   const [stage, setStage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const pendingRequest = requestId.current.length > 0 && !submitted;
   const sessionId = classroom?.session.id;
   const token = classroom?.token;
   useEffect(() => () => { request.current?.abort(); engine.dispose(); }, [engine]);
@@ -149,24 +163,42 @@ function ReadingSubmission({ passage, classroom }: { passage: SpeakingPassage; c
 
   const alignment = !classroom && transcript ? alignSpeakingReading(passage.text, transcript.text) : undefined;
   const closed = sessionStatus === "ended" || sessionStatus === "expired";
-  return <section aria-label={ja ? "音声ファイル" : "Recording"} className="speaking-reading-submission">
-    <p>{classroom
+  const waiting = sessionStatus === "ready" || sessionStatus === "paused";
+  const action = submitted ? (ja ? "結果を開く" : "Open result")
+    : classroom && sessionStatus === "active" ? transcript ? (ja ? "提出する" : "Submit reading") : (ja ? "文字起こしを提出" : "Transcribe and submit")
+      : (ja ? "端末で文字起こし" : "Transcribe on this device");
+  return <section id={id} tabIndex={-1} aria-labelledby={id + "-title"} className="speaking-reading-panel speaking-reading-submission">
+    <h2 id={id + "-title"}>{ja ? "録音ファイル" : "Your recording"}</h2>
+    {waiting && <p className="speaking-reading-notice" role="status">{sessionStatus === "paused"
+      ? (ja ? "先生が一時停止しました。" : "Your teacher paused the assignment.")
+      : transcript
+        ? (ja ? "準備ができました。先生の開始を待っています。" : "Your reading is ready. Wait for your teacher to start.")
+        : (ja ? "先生が課題を開始すると提出できます。" : "You can prepare your recording now and submit when your teacher starts.")}</p>}
+    {closed && !submitted && <p className="speaking-reading-notice" role="status">{ja ? "課題の受付が終了しました。" : "This assignment is closed."}</p>}
+    {!submitted && !closed && <label>{ja ? "録音ファイルを選ぶ" : "Choose a recording"}
+      <input type="file" aria-describedby={id + "-limits"} accept="audio/*,.m4a,.mp4,.webm,.ogg" disabled={busy || pendingRequest}
+        onChange={(event) => {
+          const chosen = event.target.files?.[0];
+          const tooLarge = chosen && chosen.size > MAX_READING_FILE_BYTES;
+          if (tooLarge) event.target.value = "";
+          setFile(tooLarge ? undefined : chosen);
+          setPreview("");
+          setTranscript(undefined);
+          setError(tooLarge ? (ja ? "20 MB以下の音声を選んでください。" : "Choose a recording up to 20 MB.") : "");
+        }} />
+    </label>}
+    {!submitted && !closed && <p id={id + "-limits"} className="speaking-reading-meta">{ja ? "90秒以内・20 MBまで" : "Up to 90 seconds and 20 MB"}</p>}
+    {file && preview && <audio aria-label={ja ? "録音を確認" : "Preview recording"} src={preview} controls />}
+    {stage && <p className="speaking-reading-notice" role="status">{stage}</p>}
+    {error && <p role="alert" className="speaking-error">{error}</p>}
+    {!alignment && (!closed || submitted) && <button type="button" className="speaking-primary-button"
+      disabled={busy || !submitted && (!file || Boolean(transcript && classroom && sessionStatus !== "active"))}
+      onClick={() => void process()}>
+      {action}
+    </button>}
+    <p className="speaking-reading-meta">{classroom
       ? (ja ? "録音は端末に残ります。先生には文字起こしと仮評価が共有されます。" : "The recording stays on this device. Your teacher receives the transcript and provisional assessment.")
       : (ja ? "録音と練習結果はこの画面内だけで使われます。" : "The recording and practice feedback stay in this page.")}</p>
-    {!submitted && <label>{ja ? "録音ファイルを選ぶ（90秒・20 MBまで）" : "Choose a recording (up to 90 seconds and 20 MB)"}
-      <input type="file" accept="audio/*,.m4a,.mp4,.webm,.ogg" disabled={busy || closed || !!requestId.current}
-        onChange={(event) => { setFile(event.target.files?.[0]); setPreview(""); setTranscript(undefined); setError(""); }} />
-    </label>}
-    {file && preview && <audio aria-label={ja ? "録音を確認" : "Preview recording"} src={preview} controls />}
-    {classroom && sessionStatus === "ready" && <p role="status">{ja ? "先生が課題を開始すると提出できます。" : "You can submit when your teacher starts the assignment."}</p>}
-    {classroom && sessionStatus === "paused" && <p role="status">{ja ? "先生が一時停止しました。" : "Your teacher paused the assignment."}</p>}
-    {closed && !submitted && <p role="status">{ja ? "課題の受付が終了しました。" : "This assignment is closed."}</p>}
-    {stage && <p role="status">{stage}</p>}
-    {error && <p role="alert" className="speaking-error">{error}</p>}
-    {(file || submitted) && <button type="button" className="speaking-primary-button" disabled={busy || !submitted && (closed || !!transcript && (!!classroom && sessionStatus !== "active" || !!alignment))}
-      onClick={() => void process()}>
-      {submitted ? (ja ? "結果を開く" : "Open result") : classroom && sessionStatus === "active" ? (ja ? "文字起こしを提出" : "Transcribe and submit") : (ja ? "端末で文字起こし" : "Transcribe on this device")}
-    </button>}
     {alignment && <div>
       <h3>{ja ? "練習結果" : "Practice feedback"}</h3>
       <p>{ja ? "文字起こしの一致" : "Words matched by the transcript"} {alignment.matches}/{alignment.referenceWords}</p>

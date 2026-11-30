@@ -181,14 +181,14 @@ function SpeakingBrand({ navigate, compact = false, markOnly = false }: { naviga
   return <button className={`speaking-brand${compact ? " speaking-brand-compact" : ""}`} type="button" onClick={() => navigate("/speak")} aria-label={t("GyakutenEigo Speaking Tasks home")}>{markOnly ? <span className="speaking-brand-mark"><MessageCircle size={compact ? 22 : 28} strokeWidth={2.2} aria-hidden="true" /></span> : <GyakutenEigoBrand compact={compact} className="speaking-brand-logo" />}</button>;
 }
 
-function SpeakingTopbar({ navigate, active = "home", teacher = false, student = false, studentSetup = false, studentLabel = "Student" }: { navigate: Navigate; student?: boolean; studentSetup?: boolean; studentLabel?: string; active?: "home" | "join" | "teacher"; teacher?: boolean }) {
+function SpeakingTopbar({ navigate, active = "home", teacher = false, student = false, reading = false, studentSetup = false, studentLabel = "Student" }: { navigate: Navigate; student?: boolean; reading?: boolean; studentSetup?: boolean; studentLabel?: string; active?: "home" | "join" | "teacher"; teacher?: boolean }) {
   const { t } = useSiteTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   if (student && studentSetup) {
     const initial = studentLabel.trim().charAt(0).toUpperCase() || "S";
     return <header className="speaking-topbar speaking-student-topbar speaking-setup-topbar"><SpeakingBrand navigate={navigate} /><SiteLanguagePicker /><div className="speaking-setup-account"><span>{t("Speak today. A wider tomorrow.")}</span><span className="speaking-setup-account-avatar" aria-label={t("Signed in as {value0}", { value0: studentLabel })}>{initial}</span></div></header>;
   }
-  if (student) return <header className="speaking-topbar speaking-student-topbar"><SpeakingBrand navigate={navigate} compact /><span>{t("Speaking Task")}</span><SiteLanguagePicker /></header>;
+  if (student) return <header className={`speaking-topbar speaking-student-topbar${reading ? " speaking-reading-topbar" : ""}`}><SpeakingBrand navigate={navigate} compact />{!reading && <span>{t("Speaking Task")}</span>}<SiteLanguagePicker /></header>;
   return <header className={`speaking-topbar${teacher ? " speaking-topbar-teacher" : ""}`}><SpeakingBrand navigate={navigate} compact /><nav id="speaking-navigation" className={`speaking-topbar-actions${menuOpen ? " is-open" : ""}`} aria-label={t("Speaking Tasks navigation")}><button type="button" className={active === "home" ? "is-active" : ""} onClick={() => navigate("/speak")}><Sparkles size={16} aria-hidden="true" />{t("Speaking tasks")}</button><button type="button" className={active === "join" ? "is-active" : ""} onClick={() => navigate("/speak/join")}><ScanLine size={16} aria-hidden="true" />{t("Join a task")}</button><button type="button" className={active === "teacher" ? "is-active" : ""} onClick={() => navigate("/speak/teacher")}><UserRound size={16} aria-hidden="true" />{t("Teacher tools")}</button></nav><SiteLanguagePicker /><button className="speaking-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="speaking-navigation" onClick={() => setMenuOpen((open) => !open)}><Menu size={20} aria-hidden="true" /><span>{t("Menu")}</span></button></header>;
 }
 
@@ -221,7 +221,7 @@ function useReadingAvailability() {
 function ReadingPracticeEntry({ navigate }: { navigate: Navigate }) {
   const { language } = useSiteTranslation();
   const enabled = useReadingAvailability();
-  return <div className="speaking-page-shell"><SpeakingTopbar navigate={navigate} student />
+  return <div className="speaking-page-shell"><SpeakingTopbar navigate={navigate} student reading />
     {enabled
       ? <Suspense fallback={null}><SpeakingReadAloud onJoin={() => navigate("/speak/join")} /></Suspense>
       : enabled === false && <main className="speaking-empty-card"><p role="status">{language === "ja" ? "音読チェックは現在利用できません。" : "Read Aloud is currently unavailable."}</p></main>}
@@ -723,7 +723,7 @@ function SpeakingSessionPage({ navigate, sessionId, showPreparation = false }: {
   if (loading) return <div className="speaking-empty-page"><LoaderCircle size={34} className="speaking-spin" aria-hidden="true" /><h1>{t("Opening your session")}</h1><p>{t("Getting the classroom conversation ready…")}</p></div>;
   if (!data) return <div className="speaking-empty-page"><CircleCheck size={38} aria-hidden="true" /><h1>{t("Session unavailable")}</h1><p>{t(error)}</p><button className="speaking-primary-button" type="button" onClick={() => navigate("/speak/join")}>{t("Join another activity")}</button></div>;
   if (data.session.reading) return <div className="speaking-page-shell">
-    <SpeakingTopbar navigate={navigate} student studentLabel={data.participant.displayIdentifier} />
+    <SpeakingTopbar navigate={navigate} student reading />
     <Suspense fallback={null}><SpeakingReadAloud onJoin={() => navigate("/speak/join")} classroom={{
       session: data.session, token, submitted: data.turns.some((turn) => turn.speaker === "student"),
       onFinish: () => navigate("/speak/result/" + data.participant.id)
@@ -1255,8 +1255,9 @@ function SpeakingResultPageV2({ navigate, participantId }: { navigate: Navigate;
   const [error, setError] = useState("");
   const [retrying, setRetrying] = useState(false);
   const [resultUnavailable, setResultUnavailable] = useState(false);
+  const [refreshingReading, setRefreshingReading] = useState(false);
   const resultRef = useRef<ResultResponse["result"] | undefined>(undefined);
-  const pollNowRef = useRef<() => void>(() => undefined);
+  const pollNowRef = useRef<(readingRefresh?: boolean) => void>(() => undefined);
   resultRef.current = result;
   const retryEvaluation = async () => {
     if (!result || retrying || !evaluationRetryable) return;
@@ -1297,9 +1298,10 @@ function SpeakingResultPageV2({ navigate, participantId }: { navigate: Navigate;
       if (timerId !== undefined) window.clearTimeout(timerId);
       timerId = window.setTimeout(() => { void poll(); }, nextSpeakingPollDelay({ stablePolls }));
     };
-    const poll = async () => {
+    const poll = async (readingRefresh = false) => {
       if (cancelled || inFlight) return;
       inFlight = true;
+      if (readingRefresh) setRefreshingReading(true);
       try {
         const payload = await speakingApi.result(participantId, token, controller.signal) as ResultResponse;
         if (cancelled) return;
@@ -1320,12 +1322,13 @@ function SpeakingResultPageV2({ navigate, participantId }: { navigate: Navigate;
         }
       } finally {
         inFlight = false;
+        if (readingRefresh && !cancelled) setRefreshingReading(false);
       }
     };
-    pollNowRef.current = () => {
+    pollNowRef.current = (readingRefresh) => {
       stablePolls = 0;
       if (timerId !== undefined) window.clearTimeout(timerId);
-      void poll();
+      void poll(readingRefresh);
     };
     void poll();
     return () => {
@@ -1338,9 +1341,20 @@ function SpeakingResultPageV2({ navigate, participantId }: { navigate: Navigate;
   if (!result && !error) return <div className="speaking-empty-page"><LoaderCircle size={34} className="speaking-spin" aria-hidden="true" /><h1>{t("Preparing your result")}</h1><p>{t("Your real conversation is being evaluated…")}</p></div>;
   if (!result && resultUnavailable) return <MissingSpeakingSession navigate={navigate} message={t(error)} />;
   if (!result) return <div className="speaking-empty-page" role="status"><LoaderCircle size={34} className="speaking-spin" aria-hidden="true" /><h1>{t("Reconnecting to your result")}</h1><p>{t(error)}</p><button type="button" className="speaking-outline-button" onClick={() => pollNowRef.current()}>{t("Refresh status")}</button></div>;
-  if (result.session.reading && result.evaluation) return <div className="speaking-page-shell speaking-result-page">
-    <SpeakingTopbar navigate={navigate} student /><main className="speaking-reading-page">
-      <SpeakingReadingResults result={result} />
+  if (result.session.reading) return <div className="speaking-page-shell speaking-result-page">
+    <SpeakingTopbar navigate={navigate} student reading /><main className="speaking-reading-page">
+      {result.evaluation
+        ? <SpeakingReadingResults result={result} onRefresh={() => pollNowRef.current(true)} refreshing={refreshingReading} refreshError={error ? t(error) : undefined} />
+        : <section className="speaking-reading-flow speaking-reading-panel">
+          <h1>{language === "ja" ? "音読チェック" : "Read Aloud"}</h1>
+          <p role="status">{evaluationStatus === "failed" || result.participant.status === "error"
+            ? (language === "ja" ? "録音の文字起こしは保存済みです。結果を表示できない場合は先生に確認してください。" : "Your transcript is saved. Ask your teacher if the result is still unavailable.")
+            : (language === "ja" ? "音読の結果を準備しています。" : "Preparing your reading result…")}</p>
+          {error && <p role="alert" className="speaking-error">{t(error)}</p>}
+          <div className="speaking-reading-actions">{evaluationRetryable
+            ? <button type="button" className="speaking-outline-button" disabled={retrying} onClick={() => void retryEvaluation()}>{t(retrying ? "Retrying feedback…" : "Retry feedback")}</button>
+            : <button type="button" className="speaking-outline-button" disabled={refreshingReading} onClick={() => pollNowRef.current(true)}>{t("Refresh status")}</button>}</div>
+        </section>}
     </main>
   </div>;
   const hasSpeech = hasStudentSpeech(result.turns);
