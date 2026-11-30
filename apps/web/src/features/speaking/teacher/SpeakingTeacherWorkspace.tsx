@@ -62,7 +62,6 @@ import {
   type SpeakingSetSummary,
   type SpeakingMode,
   type SpeakingSupportSettings,
-  type SpeakingTurn,
   type SpeakingLibraryCollection,
   type SpeakingLibraryCategoryId,
 } from "@quizstrike/shared";
@@ -71,6 +70,10 @@ import { buildTeacherSpeakingPath } from "../../../navigation";
 import GyakutenEigoBrand from "../../../ui/GyakutenEigoBrand";
 import { formatDuration } from "../speakingData";
 import { ResultPanel, scoreFor } from "../SpeakingResultPanel";
+import { SpeakingReadingResults } from "../SpeakingReadingResults";
+import SpeakingReadingSetup from "./SpeakingReadingSetup";
+import SpeakingAdaptiveEditor, { emptyAdaptivePlan } from "./SpeakingAdaptiveEditor";
+import { SpeakingStructuredPlanSchema, type SpeakingParticipantResult, type SpeakingPassage, type SpeakingReadingRubric, type SpeakingStructuredPlan } from "@quizstrike/shared";
 import { SpeakingKeywords, SpeakingReferenceSheet } from "../SpeakingSupportPanel";
 import { SpeakingTextbookSupport } from "../SpeakingTextbookSupport";
 import { SpeakingRubricGuide } from "../SpeakingRubricGuide";
@@ -80,29 +83,13 @@ import { coreFallbackActivities, isCompatibleCoreLibraryResponse } from "./speak
 import { speakingModeDescription, speakingModeLabel, speakingSupportSummary } from "../speakingCopy";
 import "../speaking.css";
 import "../speaking-layout.css";
+import "../speaking-reading.css";
 import "./speaking-dashboard.css";
 
 type Navigate = (nextPath: string) => void;
 type SpeakingEvaluationStatus = "queued" | "running" | "retrying" | "completed" | "failed";
 type ResultResponse = {
-  result: {
-    activity: Pick<
-      SpeakingActivity,
-      | "id"
-      | "title"
-      | "scenario"
-      | "targetExpressions"
-      | "nativeLanguage"
-      | "rubric"
-      | "context"
-      | "mode"
-      | "supportSettings"
-    >;
-    session: SpeakingSession;
-    participant: SpeakingParticipant;
-    turns: SpeakingTurn[];
-    evaluation?: SpeakingEvaluation;
-  };
+  result: SpeakingParticipantResult;
   evaluationStatus?: SpeakingEvaluationStatus;
   evaluationRetryable?: boolean;
   nextRetryAt?: string;
@@ -110,8 +97,11 @@ type ResultResponse = {
 type SessionResultsResponse = {
   activity: SpeakingActivity;
   session: SpeakingSession;
+  readingPassage?: Omit<SpeakingPassage, "text">;
   items: Array<{
     participant: SpeakingParticipant;
+    readingReviewStatus?: "confirmed" | "reopened";
+    readingSubmitted?: boolean;
     status: SpeakingParticipant["status"];
     durationSeconds: number;
     overallScore?: number;
@@ -1642,7 +1632,7 @@ function SpeakingActivityDetailPage({
   navigate: Navigate;
   activityId: string;
 }) {
-  const { t, locale } = useSiteTranslation();
+  const { t, locale, language } = useSiteTranslation();
   const [activity, setActivity] = useState<SpeakingActivity>();
   const [sessions, setSessions] = useState<SpeakingSession[]>([]);
   const [error, setError] = useState("");
@@ -1654,10 +1644,25 @@ function SpeakingActivityDetailPage({
   const [localSpeechEnabled, setLocalSpeechEnabled] = useState(false);
   const [localTranscription, setLocalTranscription] = useState(false);
   const [structuredEnabled, setStructuredEnabled] = useState(false);
+  const [adaptiveEnabled, setAdaptiveEnabled] = useState(false);
+  const [readingEnabled, setReadingEnabled] = useState(false);
+  const [launchMode, setLaunchMode] = useState<"standard" | "structured" | "reading">();
+  const [keepReadingDraft, setKeepReadingDraft] = useState(false);
+  const [readingSelection, setReadingSelection] = useState<{ passageId: string; rubric: SpeakingReadingRubric }>();
+  const [adaptivePlan, setAdaptivePlan] = useState(emptyAdaptivePlan);
   const [independentOnly, setIndependentOnly] = useState(false);
   const [structuredSelected, setStructuredSelected] = useState(false);
   const [structuredScript, setStructuredScript] = useState("");
-  const useStructured = structuredEnabled && (independentOnly || structuredSelected);
+  const hasLaunchModes = readingEnabled || adaptiveEnabled;
+  const selectedMode = launchMode ?? (independentOnly ? structuredEnabled ? "structured" : "reading" : "standard");
+  const readingMode = readingEnabled && selectedMode === "reading";
+  const useStructured = structuredEnabled && (hasLaunchModes ? selectedMode === "structured" : independentOnly || structuredSelected);
+  const adaptiveValid = !useStructured || !adaptiveEnabled || SpeakingStructuredPlanSchema.safeParse(adaptivePlan).success;
+  const canLaunch = readingMode ? Boolean(readingSelection) : (!independentOnly || useStructured) && adaptiveValid;
+  const changeLaunchMode = (mode: NonNullable<typeof launchMode>) => {
+    if (readingMode) setKeepReadingDraft(true);
+    setLaunchMode(mode);
+  };
   const load = useCallback(async () => {
     try {
       const [activityPayload, sessionPayload] = await Promise.all([
@@ -1667,6 +1672,8 @@ function SpeakingActivityDetailPage({
       setActivity((activityPayload as { activity: SpeakingActivity }).activity);
       setLocalSpeechEnabled((activityPayload as { localSpeechEnabled?: boolean }).localSpeechEnabled === true);
       setStructuredEnabled((activityPayload as { structuredEnabled?: boolean }).structuredEnabled === true);
+      setAdaptiveEnabled((activityPayload as { adaptiveEnabled?: boolean }).adaptiveEnabled === true);
+      setReadingEnabled((activityPayload as { readingEnabled?: boolean }).readingEnabled === true);
       setIndependentOnly((activityPayload as { independentOnly?: boolean }).independentOnly === true);
       const nextSessions = (sessionPayload as { sessions: SpeakingSession[] }).sessions;
       const selectedId = new URLSearchParams(window.location.search).get("sessionId");
@@ -1798,11 +1805,11 @@ function SpeakingActivityDetailPage({
               <p>{activity.scenario}</p>
               <div className="speaking-activity-mode-summary"><span className={`speaking-mode-badge speaking-mode-${activity.mode}`}>{t(speakingModeLabel(activity.mode))}</span><span>{t(speakingSupportSummary(activity, t))}</span></div>
             </div>
-            <span
+            {(latest || !hasLaunchModes || canLaunch) && <span
               className={`speaking-status-pill speaking-status-${latest?.status ?? "ready"}`}
             >
               {latest ? t(latest.status) : t("Ready to launch")}
-            </span>
+            </span>}
           </div>
           {error && (
             <p className="speaking-error" role="alert">
@@ -1810,10 +1817,10 @@ function SpeakingActivityDetailPage({
             </p>
           )}
           {projecting && shareable && latest && <SpeakingProjector activity={activity} session={latest} shareUrl={shareUrl} roster={roster} stale={Boolean(rosterError)} onClose={() => setProjecting(false)} />}
-          <div className="speaking-share-actions">
+          {latest && <div className="speaking-share-actions">
             {shareable && <button type="button" className="speaking-outline-button" onClick={() => setProjecting(true)}><Monitor size={17} aria-hidden="true" />{t("Project join screen")}</button>}
 
-            {latest && latest.status === "ready" && (
+            {latest.status === "ready" && (
               <button
                 type="button"
                 className="speaking-primary-button"
@@ -1823,7 +1830,7 @@ function SpeakingActivityDetailPage({
                 }
               >{t("Start session")}</button>
             )}
-            {latest && latest.status === "active" && (
+            {latest.status === "active" && (
               <button
                 type="button"
                 className="speaking-outline-button"
@@ -1833,7 +1840,7 @@ function SpeakingActivityDetailPage({
                 }
               >{t("Pause session")}</button>
             )}
-            {latest && latest.status === "paused" && (
+            {latest.status === "paused" && (
               <button
                 type="button"
                 className="speaking-primary-button"
@@ -1843,8 +1850,7 @@ function SpeakingActivityDetailPage({
                 }
               >{t("Resume session")}</button>
             )}
-            {latest &&
-              ["ready", "active", "paused"].includes(latest.status) && (
+            {shareable && (
                 <button
                   type="button"
                   className="speaking-outline-button"
@@ -1852,23 +1858,21 @@ function SpeakingActivityDetailPage({
                   onClick={endLatestSession}
                 >{t("End session")}</button>
               )}
-            {latest && (
-              <button
-                type="button"
-                className="speaking-outline-button"
-                onClick={() =>
-                  navigate(
-                    `/speak/teacher/activity/${activity.id}/results?sessionId=${encodeURIComponent(latest.id)}`,
-                  )
-                }
-              >
-                <Trophy size={17} aria-hidden="true" />{t("View results")}</button>
-            )}
-          </div>
+            <button
+              type="button"
+              className="speaking-outline-button"
+              onClick={() =>
+                navigate(
+                  `/speak/teacher/activity/${activity.id}/results?sessionId=${encodeURIComponent(latest.id)}`,
+                )
+              }
+            >
+              <Trophy size={17} aria-hidden="true" />{t("View results")}</button>
+          </div>}
           <details className="speaking-session-instructions" open={!shareable || latest?.status === "ready"}>
           <summary>{shareable ? t("Join instructions · {value0}", { value0: latest!.joinCode }) : t("Launch a classroom session")}</summary>
           <div className="speaking-share-grid">
-            <section className="speaking-share-card speaking-share-code-card">
+            <section className={`speaking-share-card speaking-share-code-card${!shareable && hasLaunchModes ? " speaking-launch-config" : ""}`}>
               {shareable ? (
                 <>
                   <div>
@@ -1920,44 +1924,68 @@ function SpeakingActivityDetailPage({
                 </>
               ) : (
                 <>
-                  <div>
-                    <span className="speaking-card-kicker">
+                  <div className={hasLaunchModes ? "speaking-launch-fields" : undefined}>
+                    {!hasLaunchModes && <span className="speaking-card-kicker">
                       {latest
                         ? t("Launch a new classroom run")
                         : t("Launch a classroom run")}
-                    </span>
+                    </span>}
                     <h2>
-                      {latest
+                      {hasLaunchModes ? (language === "ja" ? "クラスの課題を設定" : "Set up your session") : latest
                         ? t("Ready for another class?")
                         : t("Ready when you are")}
                     </h2>
-                    <p>{t("Launching creates a new secure session code. This activity itself stays reusable.")}</p>
-                    {structuredEnabled && <label>
+                    {!hasLaunchModes && <p>{t("Launching creates a new secure session code. This activity itself stays reusable.")}</p>}
+                    {hasLaunchModes && <fieldset disabled={working} className="speaking-launch-modes">
+                      <legend>{language === "ja" ? "課題の種類" : "Session type"}</legend>
+                      <div>
+                        {!independentOnly && <label><input type="radio" name="speaking-launch-mode" checked={selectedMode === "standard"} onChange={() => changeLaunchMode("standard")} /><span>{language === "ja" ? "会話" : "Conversation"}</span></label>}
+                        {structuredEnabled && <label><input type="radio" name="speaking-launch-mode" checked={useStructured} onChange={() => changeLaunchMode("structured")} /><span>{language === "ja" ? "分岐する会話" : "Adaptive conversation"}</span></label>}
+                        {readingEnabled && <label><input type="radio" name="speaking-launch-mode" checked={readingMode} onChange={() => changeLaunchMode("reading")} /><span>{language === "ja" ? "音読チェック" : "Read Aloud"}</span></label>}
+                      </div>
+                    </fieldset>}
+                    {readingEnabled && (readingMode || keepReadingDraft) && <div hidden={!readingMode}>
+                      <SpeakingReadingSetup onChange={setReadingSelection} disabled={working || !readingMode} />
+                    </div>}
+                    {!hasLaunchModes && structuredEnabled && <label>
                       <input type="checkbox" checked={useStructured} disabled={working || independentOnly} onChange={(event) => setStructuredSelected(event.target.checked)} />
                       {" "}{t("Structured conversation (experimental)")}
                     </label>}
-                    {useStructured && <label>{t("Questions and objectives")}
+                    {useStructured && adaptiveEnabled && <SpeakingAdaptiveEditor activityId={activity.id} disabled={working} plan={adaptivePlan} setPlan={setAdaptivePlan} />}
+                    {useStructured && !adaptiveEnabled && <label>{t("Questions and objectives")}
                       <textarea rows={4} maxLength={4000} value={structuredScript} onChange={(event) => setStructuredScript(event.target.value)} aria-describedby="structured-script-help" />
                       <small id="structured-script-help">{t("Leave blank to reuse the activity opening and default follow-ups. For each custom step, enter question | objective | concept cues separated by commas | optional follow-up. Use @question in the cues field to invite a student question.")}</small>
                     </label>}
-                    {localSpeechEnabled && !useStructured && <label>
+                    {!readingMode && localSpeechEnabled && !useStructured && <label className={hasLaunchModes ? "speaking-reading-check" : undefined}>
                       <input type="checkbox" checked={localTranscription} disabled={working} onChange={(event) => setLocalTranscription(event.target.checked)} />
                       {" "}{t("Use on-device speech recognition (pilot)")}
                     </label>}
-                    {localSpeechEnabled && !useStructured && localTranscription && <p>{t("Share the join code before class so students can prepare. Confirm that the configured conversation and evaluation service is permitted for this class. Results are provisional.")}</p>}
+                    {!readingMode && localSpeechEnabled && !useStructured && localTranscription && <p>{t("Share the join code before class so students can prepare. Confirm that the configured conversation and evaluation service is permitted for this class. Results are provisional.")}</p>}
                   </div>
+                  <div className={hasLaunchModes ? "speaking-launch-footer" : "speaking-launch-legacy-action"}>
+                  {hasLaunchModes && <p role="status">{readingMode && !readingSelection
+                    ? (language === "ja" ? "英文を選び、配点の合計を100%にしてください。" : "Choose a passage and make sure the rubric totals 100%.")
+                    : !adaptiveValid
+                      ? (language === "ja" ? "各質問の質問文・目標と、終了条件を確認してください。" : "Check each question, its objective and the session limits.")
+                      : (language === "ja" ? "開始すると、生徒用の参加コードが発行されます。" : "Launching creates the student join code.")}</p>}
                   <button
                     type="button"
                     className="speaking-primary-button"
-                    disabled={working || (independentOnly && !structuredEnabled)}
+                    disabled={working || !canLaunch}
                     onClick={() =>
                       void run(async () => {
-                        const steps = structuredScript.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean).map((line) => {
+                        const steps = structuredScript.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean).map((line): SpeakingStructuredPlan["steps"][number] => {
                           const [question, objective, cues = "", followUp] = line.split("|").map((field) => field.trim());
                           return { question, objective, concepts: cues === "@question" ? [] : cues.split(",").map((cue) => cue.trim()).filter(Boolean), kind: cues === "@question" ? "question" : "answer", ...(followUp ? { followUp } : {}) };
                         });
-                        await speakingApi.launchSession(activity.id, undefined, !useStructured && localSpeechEnabled && localTranscription, useStructured ? (steps.length ? { steps } : {}) : undefined);
+                        await speakingApi.launchSession(activity.id, undefined, !readingMode && !useStructured && localSpeechEnabled && localTranscription,
+                          useStructured ? (adaptiveEnabled ? adaptivePlan : steps.length ? { steps } : {}) : undefined,
+                          readingMode ? readingSelection : undefined);
                         setLocalTranscription(false);
+                        if (readingMode) {
+                          setKeepReadingDraft(false);
+                          setReadingSelection(undefined);
+                        }
                         // A new classroom run must replace any historical session selection.
                         const url = new URL(window.location.href);
                         url.searchParams.delete("sessionId");
@@ -1966,6 +1994,7 @@ function SpeakingActivityDetailPage({
                     }
                   >
                     <Play size={17} aria-hidden="true" />{t("Launch session")}</button>
+                  </div>
                 </>
               )}
             </section>
@@ -2204,7 +2233,7 @@ function SpeakingResultsPage({
   navigate: Navigate;
   activityId: string;
 }) {
-  const { t, locale } = useSiteTranslation();
+  const { t, locale, language } = useSiteTranslation();
   const [activity, setActivity] = useState<SpeakingActivity>();
   const [sessions, setSessions] = useState<SpeakingSession[]>([]);
   const [sessionId, setSessionId] = useState(
@@ -2214,7 +2243,7 @@ function SpeakingResultsPage({
   const [error, setError] = useState("");
   const [loadingResults, setLoadingResults] = useState(false);
   const [resultsSearch, setResultsSearch] = useState("");
-  const [resultsFilter, setResultsFilter] = useState<SpeakingParticipant["status"] | "retrying" | "all" | "review">("all");
+  const [resultsFilter, setResultsFilter] = useState<SpeakingParticipant["status"] | "retrying" | "all" | "review" | "confirmed" | "missing">("all");
   const [sort, setSort] = useState("name");
   const [refreshNonce, setRefreshNonce] = useState(0);
   useEffect(() => {
@@ -2289,13 +2318,27 @@ function SpeakingResultsPage({
     };
   }, [loadResults, refreshNonce, sessionId]);
   const resultQuery = resultsSearch.trim().toLocaleLowerCase();
+  const reading = payload?.session.reading === true;
+  const resultFilter = !reading && (resultsFilter === "confirmed" || resultsFilter === "missing") ? "all" : resultsFilter;
+  const resultSort = reading && sort === "help" ? "name" : sort;
+  const reviewNeeded = (item: SessionResultsResponse["items"][number]) => reading
+    ? !!item.evaluation && item.readingReviewStatus !== "confirmed"
+    : item.status === "error" || item.evaluationStatus === "failed" || item.evaluation?.assessmentStatus === "insufficient_evidence";
   const filteredResults = (payload?.items ?? []).filter((item) => {
     const display = item.participant.displayIdentifier ?? "Anonymous student";
-    return (resultsFilter === "all" || (resultsFilter === "review" ? item.status === "error" || item.evaluationStatus === "failed" || item.evaluation?.assessmentStatus === "insufficient_evidence" : resultsFilter === "retrying" ? item.evaluationStatus === "retrying" : item.status === resultsFilter)) &&
+    const included = resultFilter === "all" || (resultFilter === "review" ? reviewNeeded(item)
+      : resultFilter === "confirmed" ? item.readingReviewStatus === "confirmed"
+      : resultFilter === "missing" ? !item.readingSubmitted
+      : resultFilter === "retrying" ? item.evaluationStatus === "retrying" : item.status === resultFilter);
+    return included &&
       (!resultQuery || display.toLocaleLowerCase().includes(resultQuery));
   });
   const completed = payload?.items.filter((item) => item.status === "completed").length ?? 0;
-  const needsReview = payload?.items.filter((item) => item.status === "error" || item.evaluationStatus === "failed" || item.evaluation?.assessmentStatus === "insufficient_evidence").length ?? 0;
+  const needsReview = payload?.items.filter(reviewNeeded).length ?? 0;
+  const submitted = payload?.items.filter((item) => item.readingSubmitted).length ?? 0;
+  const processingReadings = payload?.items.filter((item) => item.readingSubmitted && (item.status === "in_progress" || item.status === "evaluating")).length ?? 0;
+  const confirmed = payload?.items.filter((item) => item.readingReviewStatus === "confirmed").length ?? 0;
+  const firstReview = payload?.items.find(reviewNeeded);
   if (error && !activity)
     return <MissingSpeakingSession navigate={navigate} message={t(error)} />;
   if (!activity || (sessionId && loadingResults)) return <TeacherLoading />;
@@ -2303,8 +2346,8 @@ function SpeakingResultsPage({
   const criteria = displayActivity.rubric.filter((criterion) => criterion.enabled);
   const usesDoctorGrades = hasHwgDoctorRubric(criteria);
   const resultPoints = (item: typeof filteredResults[number]) =>
-    usesDoctorGrades ? hwgDoctorGrade(criteria, item.evaluation?.scores)?.points : item.overallScore;
-  filteredResults.sort((a, b) => sort === "score" ? (resultPoints(a) ?? -1) - (resultPoints(b) ?? -1) : sort === "help" ? b.helpCount - a.helpCount : (a.participant.displayIdentifier ?? a.participant.id).localeCompare(b.participant.displayIdentifier ?? b.participant.id, undefined, { numeric: true }));
+    reading ? item.evaluation?.scores.reading_accuracy : usesDoctorGrades ? hwgDoctorGrade(criteria, item.evaluation?.scores)?.points : item.overallScore;
+  filteredResults.sort((a, b) => resultSort === "score" ? (resultPoints(a) ?? -1) - (resultPoints(b) ?? -1) : resultSort === "help" ? b.helpCount - a.helpCount : (a.participant.displayIdentifier ?? a.participant.id).localeCompare(b.participant.displayIdentifier ?? b.participant.id, undefined, { numeric: true }));
   return (
     <div className="speaking-page-shell speaking-teacher-shell">
       <main className="speaking-teacher-layout">
@@ -2317,13 +2360,17 @@ function SpeakingResultsPage({
             <ArrowLeft size={16} aria-hidden="true" />
             {activity.title}
           </button>
-          <div className="speaking-teacher-heading speaking-results-heading">
+          <div className={`speaking-teacher-heading speaking-results-heading${reading ? " speaking-reading-results-heading" : ""}`}>
             <div>
               <span className="speaking-eyebrow">
                 <Trophy size={15} aria-hidden="true" />{" "}{t("Results & evidence")}</span>
               <h1>{t("Class results")}</h1>
-              <p>{displayActivity.title}{" "}{t("· Review completion, rubric scores and conversation evidence.")}</p>
-              <div className="speaking-activity-mode-summary"><span className={`speaking-mode-badge speaking-mode-${displayActivity.mode}`}>{t(speakingModeLabel(displayActivity.mode))}</span><span>{t(speakingSupportSummary(displayActivity, t))}</span></div>
+              <p>{displayActivity.title}{payload?.readingPassage
+                ? ` · ${payload.readingPassage.textbook} · ${language === "ja" ? `${payload.readingPassage.grade}年` : `Grade ${payload.readingPassage.grade}`} · Unit ${payload.readingPassage.unit} · Part ${payload.readingPassage.part}`
+                : " " + t("· Review completion, rubric scores and conversation evidence.")}</p>
+              {reading
+                ? <div className="speaking-activity-mode-summary"><span className="speaking-mode-badge speaking-mode-assessment">{language === "ja" ? "音読チェック" : "Read Aloud"}</span></div>
+                : <div className="speaking-activity-mode-summary"><span className={`speaking-mode-badge speaking-mode-${displayActivity.mode}`}>{t(speakingModeLabel(displayActivity.mode))}</span><span>{t(speakingSupportSummary(displayActivity, t))}</span></div>}
             </div>
             {sessions.length > 0 && (
               <select
@@ -2354,9 +2401,18 @@ function SpeakingResultsPage({
               {t(error)}
             </p>
           )}
-          {payload && <div className="speaking-class-summary" aria-label={t("Class result summary")}><span><strong>{completed} / {payload.items.length}</strong>{" "}{t("completed")}</span><span><strong>{payload.items.length - completed}</strong>{" "}{t("not completed")}</span><span><strong>{needsReview}</strong>{" "}{t("need review")}</span></div>}
+          {payload && <div className="speaking-class-summary" aria-label={t("Class result summary")}>{reading ? <>
+            <span><strong>{payload.items.length}</strong> {language === "ja" ? "参加" : "joined"}</span>
+            <span><strong>{submitted}</strong> {language === "ja" ? "提出済み" : "submitted"}</span>
+            <span><strong>{payload.items.length - submitted}</strong> {language === "ja" ? "未提出" : "not submitted"}</span>
+            <span><strong>{processingReadings}</strong> {language === "ja" ? "処理中" : "processing"}</span>
+            <span><strong>{confirmed}</strong> {language === "ja" ? "確定" : "confirmed"}</span>
+          </> : <><span><strong>{completed} / {payload.items.length}</strong>{" "}{t("completed")}</span><span><strong>{payload.items.length - completed}</strong>{" "}{t("not completed")}</span></>}
+            <span><strong>{needsReview}</strong>{" "}{t("need review")}</span>
+            {reading && firstReview && <button type="button" className="speaking-outline-button" onClick={() => navigate(`/speak/teacher/result/${firstReview.participant.id}`)}>{language === "ja" ? "確認待ちの評価を開く" : "Open first unreviewed reading"}</button>}
+          </div>}
           {payload && sessions.length > 0 && (
-            <div className="speaking-results-toolbar">
+            <div className={`speaking-results-toolbar${reading ? " speaking-reading-toolbar" : ""}`}>
               <label>
                 <span className="sr-only">{t("Search learning results")}</span>
                 <input
@@ -2370,20 +2426,25 @@ function SpeakingResultsPage({
                 <span className="sr-only">{t("Filter learning results")}</span>
                 <select
                   aria-label={t("Filter learning results")}
-                  value={resultsFilter}
-                  onChange={(event) => setResultsFilter(event.target.value as SpeakingParticipant["status"] | "retrying" | "all" | "review")}
+                  value={resultFilter}
+                  onChange={(event) => setResultsFilter(event.target.value as typeof resultsFilter)}
                 >
                   <option value="all">{t("All statuses")}</option>
-                  <option value="review">{t("Needs review / unscored")}</option>
-                  <option value="joined">{t("Joined")}</option>
-                  <option value="in_progress">{t("Practicing")}</option>
-                  <option value="evaluating">{t("Evaluating")}</option>
-                  <option value="retrying">{t("Evaluation retrying")}</option>
-                  <option value="completed">{t("Completed")}</option>
+                  <option value="review">{reading ? (language === "ja" ? "確認待ち" : "Awaiting review") : t("Needs review / unscored")}</option>
+                  {reading ? <>
+                    <option value="confirmed">{language === "ja" ? "評価確定" : "Confirmed"}</option>
+                    <option value="missing">{language === "ja" ? "未提出" : "Not submitted"}</option>
+                  </> : <>
+                    <option value="joined">{t("Joined")}</option>
+                    <option value="in_progress">{t("Practicing")}</option>
+                    <option value="evaluating">{t("Evaluating")}</option>
+                    <option value="retrying">{t("Evaluation retrying")}</option>
+                    <option value="completed">{t("Completed")}</option>
+                  </>}
                   <option value="error">{t("Needs attention")}</option>
                 </select>
               </label>
-              <label><span className="sr-only">{t("Sort class results")}</span><select aria-label={t("Sort class results")} value={sort} onChange={(event) => setSort(event.target.value)}><option value="name">{t("Student order")}</option><option value="score">{t("Score: low to high")}</option><option value="help">{t("Help: most used")}</option></select></label>
+              <label><span className="sr-only">{t("Sort class results")}</span><select aria-label={t("Sort class results")} value={resultSort} onChange={(event) => setSort(event.target.value)}><option value="name">{t("Student order")}</option><option value="score">{reading ? (language === "ja" ? "正確さの仮評価順" : "Provisional accuracy") : t("Score: low to high")}</option>{!reading && <option value="help">{t("Help: most used")}</option>}</select></label>
               <button type="button" className="speaking-outline-button" onClick={() => setRefreshNonce((current) => current + 1)}>{t("Refresh")}</button>
             </div>
           )}
@@ -2413,7 +2474,26 @@ function SpeakingResultsPage({
                 }
               >{t("Open activity")}</button>
             </div>
-          ) : payload?.items.length ? filteredResults.length ? (
+          ) : payload?.items.length ? filteredResults.length ? reading ? (
+            <ul className="speaking-reading-roster" aria-label={language === "ja" ? "音読の提出一覧" : "Reading submissions"}>
+              {filteredResults.map((item) => {
+                const failed = item.status === "error" || item.evaluationStatus === "failed";
+                const moderated = item.readingReviewStatus === "confirmed";
+                const status = failed ? t("Needs attention") : moderated ? (language === "ja" ? "評価確定" : "Confirmed")
+                  : item.evaluation ? (language === "ja" ? "確認待ち" : "Awaiting review")
+                    : item.readingSubmitted ? (language === "ja" ? "処理中" : "Processing") : (language === "ja" ? "未提出" : "Not submitted");
+                const accuracy = item.evaluation?.scores.reading_accuracy;
+                return <li key={item.participant.id}>
+                  <strong>{item.participant.displayIdentifier ?? t("Student {value0}", { value0: item.participant.id.slice(0, 6) })}</strong>
+                  <span className={`speaking-status-pill speaking-status-${failed ? "error" : moderated ? "completed" : item.evaluation ? "evaluating" : "joined"}`}>{status}</span>
+                  {item.evaluation && <span className="speaking-reading-meta">{language === "ja" ? "正確さの仮評価" : "Provisional accuracy"} <strong>{typeof accuracy === "number" ? `${accuracy}/4` : "N/A"}</strong></span>}
+                  {item.readingSubmitted && <button type="button" className="speaking-outline-button" aria-label={`${language === "ja" ? "結果を開く" : "Open result"} · ${item.participant.displayIdentifier ?? item.participant.id.slice(0, 6)}`} onClick={() => navigate(`/speak/teacher/result/${item.participant.id}`)}>
+                    {language === "ja" ? "結果を開く" : "Open result"}<ChevronRight size={16} aria-hidden="true" />
+                  </button>}
+                </li>;
+              })}
+            </ul>
+          ) : (
             <div className="speaking-results-table" role="region" aria-label={t("Class results table")} tabIndex={0}>
               <table><caption>{criteria.some((criterion) => speakingCriterionMax(criterion.id) === 5) ? t("Rubric scores and conversation evidence for teacher review") : t("Rubric scores from 0 to 4 · Speaking evaluation and conversation evidence for teacher review")}</caption><thead><tr>
                 <th scope="col">{t("Student")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Overall")}</th>
@@ -2508,14 +2588,19 @@ function SpeakingTeacherResultPage({
   const evaluation = result.evaluation;
   const usesDoctorGrades = hasHwgDoctorRubric(result.activity.rubric);
   const grade = hwgDoctorGrade(result.activity.rubric, evaluation?.scores);
-  const points = usesDoctorGrades ? grade?.points : scoreFor(evaluation);
+  const points = result.session.reading ? undefined : usesDoctorGrades ? grade?.points : scoreFor(evaluation);
+  const openNextReading = async () => {
+    const payload = await speakingApi.sessionResults(result.session.id) as SessionResultsResponse;
+    const next = payload.items.find((item) => item.participant.id !== participantId && item.evaluation && item.readingReviewStatus !== "confirmed");
+    navigate(next ? `/speak/teacher/result/${next.participant.id}` : `/speak/teacher/activity/${result.activity.id}/results?sessionId=${encodeURIComponent(result.session.id)}`);
+  };
   return (
     <div className="speaking-page-shell speaking-teacher-shell">
       <main className="speaking-teacher-layout">
         <section className="speaking-teacher-content">
           <button
             type="button"
-            className="speaking-text-button"
+            className={result.session.reading ? "speaking-text-button speaking-reading-back" : "speaking-text-button"}
             onClick={() =>
               navigate(
                 `/speak/teacher/activity/${result.activity.id}/results?sessionId=${encodeURIComponent(result.session.id)}`,
@@ -2530,24 +2615,24 @@ function SpeakingTeacherResultPage({
               <h1>
                 {result.participant.displayIdentifier ?? t("Anonymous student")}
               </h1>
-              <p>
+              {result.session.reading ? <p>{result.activity.title}</p> : <><p>
                 {result.activity.title} ·{" "}
                 {
                   result.turns.filter((turn) => turn.speaker === "student")
                     .length
                 }{" "}{t("speaking turns ·")}{" "}{result.participant.helpCount}{" "}{t("Help uses")}</p>
-              <div className="speaking-activity-mode-summary"><span className={`speaking-mode-badge speaking-mode-${result.activity.mode}`}>{t(speakingModeLabel(result.activity.mode))}</span><span>{t(speakingSupportSummary(result.activity, t))}</span></div>
+              <div className="speaking-activity-mode-summary"><span className={`speaking-mode-badge speaking-mode-${result.activity.mode}`}>{t(speakingModeLabel(result.activity.mode))}</span><span>{t(speakingSupportSummary(result.activity, t))}</span></div></>}
             </div>
-            <span className="speaking-detail-score">
+            {!result.session.reading && <span className="speaking-detail-score">
               <strong>
                 {points ?? "—"}
               </strong>
               {points !== undefined && (
                 <small>{grade ? `/20 · ${grade.grade}` : "/100"}</small>
               )}
-            </span>
+            </span>}
           </div>
-          {evaluation ? (
+          {evaluation && result.session.reading ? <SpeakingReadingResults key={participantId} result={result} teacher onNext={openNextReading} /> : evaluation ? (
             <ResultPanel
               activity={result.activity}
               turns={result.turns}

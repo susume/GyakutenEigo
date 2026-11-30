@@ -154,6 +154,8 @@ artifact and update [`SYSTEM.md`](SYSTEM.md).
 
 ## Classroom smoke test
 
+For the local experimental SpeakCheck pathway, follow the [Phase 4 validation and rollout runbook](docs/speaking-phase-4.md).
+
 Use a teacher browser and at least two student browsers:
 
 1. Teacher signs in, opens Library, selects a quiz, and creates a room.

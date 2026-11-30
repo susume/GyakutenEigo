@@ -1,7 +1,16 @@
 import { LocalSpeechError } from "./audio";
-import { alignSpeechWords, speechWords } from "@quizstrike/shared";
+import { alignSpeakingReading, alignSpeechWords, speechWords } from "@quizstrike/shared";
 
 export const readinessPhrase = "I like reading books.";
+
+export function downloadSpeakCheckMeasurements(name: string, measurements: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(measurements, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
 
 export function speechWordErrorRate(expected: string, recognized: string) {
   return alignSpeechWords(expected, recognized).wordErrorRate;
@@ -18,6 +27,18 @@ export function speechBenchmarkMetrics(reference: string, text: string, control:
   };
   return { ...alignment, missedSpeech: !control && alignment.referenceWords > 0 && !alignment.recognizedWords,
     hallucinatedSpeech: control && alignment.recognizedWords > 0, referencePatterns: count(control ? "" : reference), recognizedPatterns: count(text) };
+}
+
+export function readingBenchmarkMetrics(passage: string, manuallyVerified: string, recognized: string) {
+  const summary = (reference: string, actual: string) => {
+    const { words: _words, ...metrics } = alignSpeakingReading(reference, actual);
+    return metrics;
+  };
+  return {
+    recognitionAgainstSpoken: summary(manuallyVerified, recognized),
+    spokenAgainstPassage: summary(passage, manuallyVerified),
+    recognitionAgainstPassage: summary(passage, recognized)
+  };
 }
 
 export const localSpeechMessage = (error: unknown) => {
