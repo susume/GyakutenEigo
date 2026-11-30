@@ -10,6 +10,7 @@ const label = z.string().trim().min(1).max(100);
 export const SpeakingPassageInputSchema = z.object({
   grade: z.number().int().min(1).max(12),
   textbook: label, publisher: label.optional(), edition: label,
+  publicationYear: z.number().int().min(1800).max(2100).optional(),
   unit: label, part: label, title: label.optional(),
   text: z.string().trim().min(1).max(3_000)
 }).strict().refine((passage) => {
@@ -71,7 +72,8 @@ export const SpeakingReadingReviewSchema = z.object({
   expectedRevision: z.number().int().min(0).max(1_000),
   status: z.enum(["confirmed", "reopened"]),
   scores: z.partialRecord(SpeakingReadingCriterionSchema.shape.id, z.number().int().min(0).max(4).nullable()),
-  comment: z.string().trim().max(1_000)
+  comment: z.string().trim().max(1_000),
+  verifiedTranscript: z.string().trim().max(SPEAKING_READING_MAX_TEXT).regex(/[a-z]/iu).optional()
 }).strict();
 export type SpeakingReadingReviewInput = z.infer<typeof SpeakingReadingReviewSchema>;
 export type SpeakingReadingReview = Omit<SpeakingReadingReviewInput, "expectedRevision"> & { revision: number; createdAt: string };
@@ -133,3 +135,10 @@ export function alignSpeakingReading(reference: string, transcript: string) {
 }
 
 export type SpeakingReadingAlignment = ReturnType<typeof alignSpeakingReading>;
+
+/** Experimental reading-accuracy bands. Text evidence cannot score acoustic criteria. */
+export function provisionalReadingAccuracy(alignment: SpeakingReadingAlignment, uncertain: boolean) {
+  if (uncertain || !alignment.referenceWords || alignment.wordErrorRate === null) return null;
+  const accuracy = Math.max(0, 1 - alignment.wordErrorRate);
+  return accuracy >= .95 ? 4 : accuracy >= .8 ? 3 : accuracy >= .65 ? 2 : accuracy >= .4 ? 1 : 0;
+}

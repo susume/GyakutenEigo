@@ -3,12 +3,13 @@ import { readFile } from "node:fs/promises";
 
 const audioFile = process.env.SPEAKING_E2E_WAV;
 if (!audioFile) throw new Error("Set SPEAKING_E2E_WAV to an original WAV of: I like reading books. My favorite subject is English.");
+const origin = new URL(process.env.SPEAKCHECK_BENCHMARK_WEB_ORIGIN ?? "http://127.0.0.1:4194");
+if (!["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname)) throw new Error("Run the audio benchmark against a loopback Vite server.");
 const audio = (await readFile(audioFile)).toString("base64");
 const browser = await chromium.launch({ executablePath: process.env.SPEAKCHECK_CHROME_PATH, headless: true });
 try {
   const page = await browser.newPage();
-  const origin = new URL(process.env.SPEAKCHECK_BENCHMARK_WEB_ORIGIN ?? "http://127.0.0.1:4194").origin;
-  const harness = origin + "/__speakcheck-reading-benchmark";
+  const harness = origin.origin + "/__speakcheck-reading-benchmark";
   await page.route(harness, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>SpeakCheck reading benchmark</title>" }));
   await page.goto(harness);
   const models = (process.env.SPEAKCHECK_BENCHMARK_MODELS ?? "moonshine,tiny").split(",");

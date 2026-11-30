@@ -66,7 +66,7 @@ import {
   type TranscriptionResult
 } from "../speakingProviders.js";
 import { buildConversationPrompt, buildEvaluationPrompt } from "../speakingPrompts.js";
-import { assessStructuredConversation, defaultStructuredPlan, structuredProgress } from "../speakingStructured.js";
+import { adaptiveConversationAlgorithm, adaptiveProgress, assessStructuredConversation, defaultStructuredPlan, structuredProgress } from "../speakingStructured.js";
 import { assessSpeakingReading, readingActivityRubric } from "../speakingReading.js";
 import {
   SPEAKING_EVALUATION_MAX_ATTEMPTS,
@@ -773,7 +773,7 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
       }
       if (structuredPlan || readingAssignment) {
         providerName = "local";
-        model = readingAssignment ? SPEAKING_READING_VERSION : structuredPlan?.version === 2 ? "structured-rules-v2" : "structured-rules-v1";
+        model = readingAssignment ? SPEAKING_READING_VERSION : structuredPlan?.version === 2 ? adaptiveConversationAlgorithm : "structured-rules-v1";
         structuredOutput = false;
       }
       if (structuredOutput) evaluationTelemetry.structuredOutputAttempts += 1;
@@ -1196,8 +1196,14 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
     const turns = req.body.responses.map((text: string, index: number): SpeakingTurn => ({
       id: String(index + 1), participantId: "preview", text, speaker: "student", createdAt: deps.now()
     }));
-    const progress = structuredProgress(parsed.data, turns);
-    return res.json({ reply: progress.reply, complete: progress.complete, completedObjectives: [...progress.evidence.keys()].map((index) => parsed.data.steps[index]?.objective) });
+    const progress = adaptiveProgress(parsed.data, turns);
+    const evidence = [...progress.evidence].map(([index, responseNumbers]) => ({
+      objective: parsed.data.steps[index]!.objective, responseNumbers: responseNumbers.map(Number)
+    }));
+    return res.json({
+      reply: progress.reply, complete: progress.complete, completedObjectives: evidence.map(({ objective }) => objective),
+      decision: progress.decision, uncertainResponseNumbers: progress.uncertainTurnIds.map(Number), evidence
+    });
   });
 
   app.get("/api/speaking/activities/:activityId/sessions", deps.requireTeacher, async (req: AuthedRequest, res) => {
@@ -2118,7 +2124,11 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
       void scheduleEvaluation({ session: result.session, activity: result.activity, participant: result.participant }, false).catch(() => undefined);
     }
     const currentJob = await repository.getEvaluationJob(result.participant.id) ?? job;
-    const readingReview = result.session.reading ? (await repository.listReadingReviews(result.participant.id)).at(-1) : undefined;
+    let readingReview = result.session.reading ? (await repository.listReadingReviews(result.participant.id)).at(-1) : undefined;
+    if (ownsParticipant && readingReview) {
+      const { verifiedTranscript: _verifiedTranscript, ...studentReview } = readingReview;
+      readingReview = studentReview;
+    }
     res.json({ result: safeResult({ ...toResult(result.activity, result.session, result.participant, result.turns, result.evaluation), readingReview }), ...evaluationState(currentJob) });
   });
 

@@ -1,6 +1,7 @@
 import { SPEAKCHECK_MOONSHINE, readingWords, type SpeakingActivity, type SpeakingEvaluation, type SpeakingGoalRequirement, type SpeakingStructuredPlan, type SpeakingTurn } from "@quizstrike/shared";
 
 const stopWords = new Set("i me my we our a an the this that is am are was were it of to in on for do did you".split(" "));
+export const adaptiveConversationAlgorithm = "structured-rules-v2.1";
 const equivalents: Record<string, string> = {
   liked: "like", love: "like", loved: "like", enjoy: "like", enjoyed: "like",
   went: "go", traveled: "go", travelled: "go", visited: "go",
@@ -15,6 +16,7 @@ const question = /\?|^(?:what|where|when|why|who|how|can|could|would|do|does|did
 const polarPrompt = /^(?:do|did|does|can|could|is|are|have|has|would|will|were|was)\b/iu;
 const needsHelp = /^(?:i (?:do not|don't) (?:understand|know)|i (?:can not|can't) hear|(?:please )?repeat|pardon|one more time)\b/iu;
 const correction = /\b(?:sorry,? i mean|i mean|actually)\b[ ,]*/iu;
+const negativeCue = /\b(?:not|never|nothing|nowhere|nobody)\b/gu;
 const otherPerson = /^(?:he|she|they|my [a-z]+) (?:likes?|loves?|went|goes?|played|plays?|bought|buys?|ate|eats?|stayed|stays?)\b/u;
 const learnerForms: Record<string, string> = { played: "play", plays: "play", stayed: "stay", stays: "stay", shopping: "shop" };
 const adaptiveConcepts = (text: string) => concepts(text).map((word) => Object.hasOwn(learnerForms, word) ? learnerForms[word]! : word);
@@ -25,7 +27,7 @@ const supportsCue = (response: string[], cue: string) => {
   );
 };
 
-function adaptiveProgress(plan: SpeakingStructuredPlan, turns: SpeakingTurn[]) {
+export function adaptiveProgress(plan: SpeakingStructuredPlan, turns: SpeakingTurn[]) {
   const evidence = new Map<number, string[]>();
   const questionEvidence: string[] = [];
   const uncertainTurnIds: string[] = [];
@@ -35,6 +37,7 @@ function adaptiveProgress(plan: SpeakingStructuredPlan, turns: SpeakingTurn[]) {
   let branch: string | undefined;
   let reply = plan.steps[0]!.question;
   let complete = false;
+  let decision: "opening" | "primary" | "alternate" | "negative" | "clarify" | "advance" | "complete" = "opening";
   for (const turn of turns) {
     if (complete || turn.speaker !== "student") continue;
     const step = plan.steps[index]!;
@@ -42,18 +45,23 @@ function adaptiveProgress(plan: SpeakingStructuredPlan, turns: SpeakingTurn[]) {
     const clause = utterance.split(correction).filter((part) => part.trim()).at(-1) ?? "";
     const correctsPrevious = !!branch && correction.test(utterance) && correction.exec(utterance)?.index === 0;
     const normalized = readingWords(clause).join(" ");
-    const prompt = branch ?? step.question;
+    const prompt = correctsPrevious ? step.question : branch ?? step.question;
     const polar = polarPrompt.test(prompt);
     const asksQuestion = question.test(clause) && !/^(?:yes|no)\b/iu.test(clause);
-    const unavailable = turn.transcriptionUncertain || clarification.test(clause) || needsHelp.test(normalized)
+    const contradictory = /\byes\b.*\bno\b|\bno\b.*\byes\b/u.test(normalized) ||
+      [...normalized.matchAll(negativeCue)].length > 1 ||
+      /\bused to\b/u.test(normalized) && polar ||
+      /\b(?:but|however)\b/u.test(normalized) && /\b(?:not|never)\b/u.test(normalized);
+    const unavailable = turn.transcriptionUncertain || contradictory || clarification.test(clause) || needsHelp.test(normalized)
       || !concepts(clause).some((word) => !/^(?:yes|no|um|uh|okay|ok|hmm)$/u.test(word)) && !/^(?:yes|no)\b/u.test(polar ? normalized : "");
     if (unavailable) uncertainTurnIds.push(turn.id);
-    const negative = /(?:^no\b|\b(?:not|never|nothing|nowhere|nobody)\b)/u.test(normalized);
-    const response = adaptiveConcepts(normalized);
+    const cueText = !polar ? normalized.replace(/^(?:nothing|no)\s+(?=(?:i|we)\s)/u, "") : normalized;
+    const negative = /(?:^no\b|\b(?:not|never|nothing|nowhere|nobody)\b)/u.test(cueText);
+    const response = adaptiveConcepts(cueText);
     const ownExperience = !/\byou\b/iu.test(step.question) || !otherPerson.test(normalized);
     const primary = !unavailable && !asksQuestion && ownExperience && step.concepts.some((cue) => supportsCue(response, cue));
     const alternate = !unavailable && !asksQuestion && ownExperience && step.alternateConcepts?.some((cue) => supportsCue(response, cue));
-    if (correctsPrevious && !unavailable && !asksQuestion && (primary || alternate)) {
+    if (correctsPrevious) {
       evidence.delete(index);
       branch = undefined;
     }
@@ -65,17 +73,20 @@ function adaptiveProgress(plan: SpeakingStructuredPlan, turns: SpeakingTurn[]) {
     }
     attempted++;
     const nextBranch = !branch && !unavailable && !asksQuestion
-      ? negative ? step.negativeFollowUp : alternate ? step.alternateFollowUp ?? step.followUp : primary ? step.followUp : undefined
+      ? negative ? (supported ? step.negativeFollowUp : undefined) : alternate ? step.alternateFollowUp ?? step.followUp : primary ? step.followUp : undefined
       : undefined;
     if (nextBranch) {
+      decision = negative ? "negative" : alternate ? "alternate" : "primary";
       branch = nextBranch;
       repaired = false;
       reply = nextBranch;
     } else if (!repaired && (unavailable || (step.kind === "question" && !asksQuestion) ||
-      (!branch && !supported && !negative && (step.concepts.length || step.alternateConcepts?.length)))) {
+      (!branch && !supported && (step.concepts.length || step.alternateConcepts?.length)))) {
+      decision = "clarify";
       repaired = true;
       reply = step.clarification ?? `Let me ask again. ${prompt}`;
     } else {
+      decision = "advance";
       index++;
       branch = undefined;
       repaired = false;
@@ -83,9 +94,9 @@ function adaptiveProgress(plan: SpeakingStructuredPlan, turns: SpeakingTurn[]) {
     }
     complete = index === plan.steps.length || attempted >= (plan.maxResponses ?? 11)
       || (!branch && plan.completeAfter !== undefined && evidence.size >= plan.completeAfter);
-    if (complete) reply = close;
+    if (complete) { reply = close; decision = "complete"; }
   }
-  return { reply, evidence, questionEvidence, complete, uncertainTurnIds };
+  return { reply, evidence, questionEvidence, complete, uncertainTurnIds, decision };
 }
 
 export function defaultStructuredPlan(activity: SpeakingActivity): SpeakingStructuredPlan {
@@ -181,7 +192,7 @@ export function assessStructuredConversation(plan: SpeakingStructuredPlan, activ
     ...(!scored ? { notScoredReason: review } : {}),
     goalCompletion: { completed: confirmed >= target, requirements },
     ...(plan.version === 2 ? { assessmentEvidence: {
-      version: 1, algorithm: "structured-rules-v2", source: "client_transcript",
+      version: 1, algorithm: adaptiveConversationAlgorithm, source: "client_transcript",
       expectedRecognizer: `${SPEAKCHECK_MOONSHINE.id}@${SPEAKCHECK_MOONSHINE.revision}`,
       criteria: Object.fromEntries(Object.entries(scores).map(([id]) => [id, {
         turnIds: id === "task_achievement" ? [...evidence.values()].flat() : id === "interaction" ? questionEvidence : [],

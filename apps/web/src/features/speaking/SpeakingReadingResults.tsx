@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { speakingReadingCriteria, type SpeakingParticipantResult, type SpeakingReadingReview, type SpeakingReadingReviewInput } from "@quizstrike/shared";
+import { alignSpeakingReading, SPEAKING_READING_MAX_TEXT, speakingReadingCriteria, type SpeakingParticipantResult, type SpeakingReadingReview, type SpeakingReadingReviewInput } from "@quizstrike/shared";
 import { speakingApi } from "../../api/client";
 import { useSiteTranslation } from "../../ui/siteTranslation";
 import { browserTtsProvider } from "./speakingProviders";
@@ -65,6 +65,7 @@ export function SpeakingReadingResults({ result, teacher = false, onNext, onRefr
       id, result.readingReview?.scores[id] ?? null
     ])));
   const [comment, setComment] = useState(result.readingReview?.comment ?? "");
+  const [verifiedTranscript, setVerifiedTranscript] = useState(result.readingReview?.verifiedTranscript ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
@@ -91,6 +92,9 @@ export function SpeakingReadingResults({ result, teacher = false, onNext, onRefr
   const differences = alignment.words.filter((word) => word.kind !== "match");
   const criteria = rubric.filter(({ weight }) => weight > 0);
   const studentTurn = result.turns.find((turn) => turn.speaker === "student");
+  const verified = (confirmed ? currentReview.verifiedTranscript : verifiedTranscript)?.trim() ?? "";
+  const validVerified = !verified || /[a-z]/iu.test(verified);
+  const verifiedAlignment = teacher && verified && validVerified ? alignSpeakingReading(passage.text, verified) : undefined;
   const matchesPerMinute = studentTurn && !studentTurn.transcriptionUncertain && reading.durationMs && reading.durationMs >= 15_000
     ? Math.round(alignment.matches * 60_000 / reading.durationMs) : undefined;
   const possible = { match: ja ? "一致" : "Match", substitution: ja ? "別の単語の可能性" : "Possible substitution", omission: ja ? "読み飛ばしの可能性" : "Possible omission", insertion: ja ? "追加の可能性" : "Possible extra word" };
@@ -102,7 +106,8 @@ export function SpeakingReadingResults({ result, teacher = false, onNext, onRefr
       const response = await speakingApi.saveReadingReview(result.participant.id, {
         expectedRevision: currentReview?.revision ?? 0, status,
         scores: status === "reopened" ? currentReview?.scores ?? scores : scores,
-        comment: status === "reopened" ? currentReview?.comment ?? comment : comment
+        comment: status === "reopened" ? currentReview?.comment ?? comment : comment,
+        ...(verified ? { verifiedTranscript: verified } : {})
       });
       setReview(response.review);
       setHistory((items) => [...items, response.review]);
@@ -157,7 +162,19 @@ export function SpeakingReadingResults({ result, teacher = false, onNext, onRefr
   const moderation = <section className="speaking-reading-panel speaking-reading-moderation">
     <h3 id={reviewId} ref={reviewFocus} tabIndex={-1}>{ja ? "先生の評価" : "Teacher assessment"}</h3>
     <fieldset className="speaking-reading-form" disabled={busy} aria-label={ja ? "先生の評価" : "Teacher assessment"}>
-      <p className="speaking-reading-meta">{ja ? "録音は生徒の端末にあります。音声の評価は、音読を直接聞いた場合に入力してください。" : "The recording stays on the student’s device. Enter acoustic scores when you have observed the reading."}</p>
+      <p className="speaking-reading-meta">{ja ? "録音は回収していません。音読を聞いた場合は評価を入力し、確認できない項目は N/A を選んでください。" : "Recording not collected. Use teacher observation for acoustic criteria and select N/A when you could not assess a criterion."}</p>
+      <details className="speaking-reading-disclosure">
+        <summary>{ja ? "聞き取った英文を確認" : "Verify spoken words"}</summary>
+        <div className="speaking-reading-form">
+          <p className="speaking-reading-meta">{ja ? "実際に聞いた言葉を入力します。元の文字起こしと仮評価は履歴に残ります。" : "Enter the words you heard. The original transcript and provisional scores stay in the record."}</p>
+          {confirmed ? (verified && <p lang="en">{verified}</p>) : <label>{ja ? "確認した英文（任意）" : "Verified spoken words (optional)"}
+            <textarea lang="en" rows={3} maxLength={SPEAKING_READING_MAX_TEXT} value={verifiedTranscript} aria-invalid={!validVerified}
+              onChange={(event) => setVerifiedTranscript(event.target.value)} />
+          </label>}
+          {!validVerified && <p role="status">{ja ? "英語の単語を入力するか、空欄にしてください。" : "Enter English words or leave this field blank."}</p>}
+          {verifiedAlignment && <p role="status">{ja ? "確認した英文との一致" : "Verified words matching the passage"} {verifiedAlignment.matches}/{verifiedAlignment.referenceWords} · {ja ? "単語誤り率" : "Word error rate"} {Math.round((verifiedAlignment.wordErrorRate ?? 0) * 100)}%</p>}
+        </div>
+      </details>
       <div className="speaking-reading-scores">
       {criteria.map(({ id }) => <div key={id}>
         {confirmed ? <p className="speaking-reading-score-label">{speakingReadingCriteria[id][language]} <strong>{currentReview.scores[id] ?? "N/A"}</strong></p> : <label><span>{speakingReadingCriteria[id][language]}</span>
@@ -172,11 +189,13 @@ export function SpeakingReadingResults({ result, teacher = false, onNext, onRefr
       <div className="speaking-reading-actions">
         {confirmed
           ? <button type="button" className="speaking-outline-button" onClick={() => void save("reopened")}>{ja ? "評価を修正する" : "Reopen review"}</button>
-          : <><button type="button" className="speaking-primary-button" onClick={() => void save("confirmed")}>{ja ? "評価を確定" : "Confirm assessment"}</button>
-            {onNext && <button type="button" className="speaking-outline-button" onClick={() => void save("confirmed", true)}>{ja ? "確定して次の生徒へ" : "Confirm and open next student"}</button>}</>}
+          : <><button type="button" className="speaking-primary-button" disabled={!validVerified} onClick={() => void save("confirmed")}>{ja ? "評価を確定" : "Confirm assessment"}</button>
+            {onNext && <button type="button" className="speaking-outline-button" disabled={!validVerified} onClick={() => void save("confirmed", true)}>{ja ? "確定して次の生徒へ" : "Confirm and open next student"}</button>}</>}
       </div>
       {savedNotice && <p role="status" className="speaking-reading-notice">{savedNotice}</p>}
-      {history.length > 0 && <details className="speaking-reading-disclosure"><summary>{ja ? "評価履歴" : "Review history"}</summary><ol>{history.map((item) => <li key={item.revision}>{item.revision} · {item.status === "confirmed" ? (ja ? "確定" : "Confirmed") : (ja ? "再確認" : "Reopened")} · {new Date(item.createdAt).toLocaleString()} {item.comment}</li>)}</ol></details>}
+      {history.length > 0 && <details className="speaking-reading-disclosure"><summary>{ja ? "評価履歴" : "Review history"}</summary><ol>{history.map((item) => <li key={item.revision}>{item.revision} · {item.status === "confirmed" ? (ja ? "確定" : "Confirmed") : (ja ? "再確認" : "Reopened")} · {new Date(item.createdAt).toLocaleString()} {item.comment}
+        {item.verifiedTranscript && <p lang="en">{item.verifiedTranscript}</p>}
+      </li>)}</ol></details>}
       {error && <p role="alert" className="speaking-error">{error}</p>}
     </fieldset>
   </section>;

@@ -1,5 +1,7 @@
 # SpeakCheck on-device speech pilot
 
+[Phase 4 validation and rollout](speaking-phase-4.md) covers diagnostic build setup, sample provenance, blind calibration and the managed-device pilot.
+
 The [Phase 3 runbook](speaking-phase-3.md) covers adaptive structured conversations, Read Aloud, private passage import, review, validation and rollback. The measurements and operational notes below record the earlier pilot baselines.
 
 The pilot is implemented for teacher-selected Practice and Performance Test sessions. It sends transcripts to the existing conversation and evaluation flow. The pilot defaults off. An ordinary session uses its existing server transcription setting.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SpeakingStructuredPlanSchema, type SpeakingActivity, type SpeakingTurn } from "@quizstrike/shared";
-import { assessStructuredConversation, structuredProgress } from "./speakingStructured.js";
+import { adaptiveProgress, assessStructuredConversation, structuredProgress } from "./speakingStructured.js";
 import { createSpeakingProviders } from "./speakingProviders.js";
 
 const plan = SpeakingStructuredPlanSchema.parse({ steps: [
@@ -77,4 +77,33 @@ test("adaptive plans branch on alternate, negative, uncertain and corrected resp
   assert.equal(structuredProgress(negative, answers("No, I don’t.")).evidence.size, 1);
   const breakfast = { version: 2 as const, steps: [{ ...step, question: "What did you eat for breakfast?", concepts: ["eat breakfast"] }] };
   assert.equal(structuredProgress(breakfast, answers("I didn't eat breakfast.")).evidence.size, 0);
+});
+
+test("adaptive preview uses conservative evidence across a synthetic conversation matrix", () => {
+  const plan = SpeakingStructuredPlanSchema.parse({ version: 2, steps: [
+    { question: "Do you like soccer?", objective: "Say whether you like soccer", concepts: ["like soccer"],
+      acceptsNegative: true, followUp: "How often do you play?", negativeFollowUp: "What do you like instead?" },
+    { question: "Where did you go?", objective: "Say where you went", concepts: ["went shopping"], alternateConcepts: ["stayed home"],
+      alternateFollowUp: "What did you do at home?" }
+  ] });
+  for (const [response, branch, evidence] of [
+    ["I love football.", "primary", true], ["I like soccer yes.", "primary", true],
+    ["No, I don't.", "negative", true], ["Not really.", "negative", true],
+    ["I like baseball, not soccer.", "negative", true], ["I used to like soccer.", "clarify", false],
+    ["Yes and no.", "clarify", false], ["I do not dislike it, but I do not like it.", "clarify", false],
+    ["My friend likes soccer.", "clarify", false], ["Could you repeat that?", "clarify", false],
+    ["What time is it?", "clarify", false]
+  ] as const) {
+    const result = adaptiveProgress(plan, [turn("sample", response)]);
+    assert.equal(result.decision, branch, response);
+    assert.equal(result.evidence.has(0), evidence, response);
+  }
+  const withdrawn = adaptiveProgress(plan, [turn("sample", "I love soccer."), turn("corrected", "Actually, I used to like soccer.")]);
+  assert.equal(withdrawn.evidence.has(0), false);
+  assert.equal(withdrawn.decision, "clarify");
+  const home = adaptiveProgress(plan, [
+    turn("sample", "I like soccer"), turn("detail", "Every day"), turn("home", "Nothing. I stayed home with my sister.")
+  ]);
+  assert.deepEqual(home.evidence.get(1), ["home"]);
+  assert.equal(home.decision, "alternate");
 });

@@ -411,7 +411,11 @@ export const speakingApi = {
   readingAvailability: () => api<{ enabled: boolean }>("/api/speaking/read-aloud"),
   passages: (signal?: AbortSignal) => api<{ passages: SpeakingPassage[] }>("/api/speaking/read-aloud/passages", { signal }),
   importPassages: (catalog: unknown, authorized: boolean) => api<{ passages: SpeakingPassage[] }>("/api/speaking/read-aloud/passages", { method: "POST", body: JSON.stringify({ catalog, authorized }) }),
-  previewStructured: (activityId: string, plan: SpeakingStructuredPlan, responses: string[]) => api<{ reply: string; complete: boolean; completedObjectives: string[] }>(
+  previewStructured: (activityId: string, plan: SpeakingStructuredPlan, responses: string[]) => api<{
+    reply: string; complete: boolean; completedObjectives: string[];
+    decision: "opening" | "primary" | "alternate" | "negative" | "clarify" | "advance" | "complete";
+    uncertainResponseNumbers: number[]; evidence: Array<{ objective: string; responseNumbers: number[] }>;
+  }>(
     `/api/speaking/activities/${encodeURIComponent(activityId)}/structured-preview`, { method: "POST", body: JSON.stringify({ plan, responses }) }
   ),
   readingReviews: (participantId: string, signal?: AbortSignal) => api<{ reviews: SpeakingReadingReview[] }>(`/api/speaking/results/${encodeURIComponent(participantId)}/reading-review`, { signal }),

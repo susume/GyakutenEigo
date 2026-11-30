@@ -3,6 +3,15 @@ import { alignSpeakingReading, alignSpeechWords, speechWords } from "@quizstrike
 
 export const readinessPhrase = "I like reading books.";
 
+export function downloadSpeakCheckMeasurements(name: string, measurements: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(measurements, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
 export function speechWordErrorRate(expected: string, recognized: string) {
   return alignSpeechWords(expected, recognized).wordErrorRate;
 }

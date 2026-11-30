@@ -239,7 +239,7 @@ export const hashSpeakingToken = (token: string) => createHash("sha256").update(
 
 const samePassage = (previous: SpeakingPassage | undefined, passage: SpeakingPassageInput) => previous
   && Object.entries(passage).every(([key, value]) => previous[key as keyof SpeakingPassageInput] === value)
-  && previous.title === passage.title && previous.publisher === passage.publisher;
+  && previous.title === passage.title && previous.publisher === passage.publisher && previous.publicationYear === passage.publicationYear;
 
 const prismaPassage = (row: { id: string; version: number; passageJson: Prisma.JsonValue }): SpeakingPassage =>
   ({ ...(row.passageJson as SpeakingPassageInput), id: row.id, version: row.version });

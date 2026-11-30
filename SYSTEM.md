@@ -240,6 +240,8 @@ evidence. Read Aloud also stores versioned private passages and teacher
 moderation revisions. The current pilot stores no raw recordings. See the
 [Phase 3 runbook](docs/speaking-phase-3.md) for operation and rollout gates.
 
+The [Phase 4 runbook](docs/speaking-phase-4.md) documents the local Test Lab, validation results and school pilot gates. Classroom audio retention requires separate school authorization and verified storage capacity.
+
 Production requires both provider selectors unless explicit mock mode is
 enabled. Render currently uses:
 

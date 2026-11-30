@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const sampleWav = process.env.SPEAKING_E2E_WAV;
 test.skip(!sampleWav || process.env.SPEAKING_READ_ALOUD_ENABLED !== "true", "Enable Read Aloud on the disposable API and provide an original synthetic WAV.");
 
-test("teacher imports and assigns a passage, student uploads local audio, and teacher confirms", async ({ page, browser, request }, testInfo) => {
+test("teacher imports and assigns a passage, student uploads local audio, and teacher confirms", async ({ page, browser, request, baseURL }, testInfo) => {
   test.setTimeout(250_000);
   page.setDefaultTimeout(15_000);
   const signup = await request.post("/api/auth/signup", { data: { name: "Synthetic Reading Teacher", email: `reading-${Date.now()}@example.test`, password: "synthetic-reading-pass" } });
@@ -38,6 +38,7 @@ test("teacher imports and assigns a passage, student uploads local audio, and te
     await page.getByLabel("Sample student response").fill("I stayed home.");
     await page.getByRole("button", { name: "Try response" }).click();
     await expect(page.getByText("What did you do at home?", { exact: true })).toBeVisible();
+    await expect(page.getByText("Alternate answer cue matched", { exact: true })).toBeVisible();
   }
   await page.getByRole("radio", { name: "Read Aloud", exact: true }).check();
   const launchButton = page.getByRole("button", { name: "Launch session", exact: true });
@@ -49,7 +50,13 @@ test("teacher imports and assigns a passage, student uploads local audio, and te
     { grade: 2, textbook: "Original Reading", edition: "Pilot", unit: "3", part: "B", text: "We made a new map." }
   ] }));
   await page.getByRole("button", { name: "Preview import" }).click();
-  await page.getByRole("checkbox", { name: "I have permission" }).check();
+  const authorize = page.getByRole("checkbox", { name: "I have permission" });
+  await authorize.check();
+  const candidate = page.getByRole("listitem").filter({ hasText: "The books I like to read" });
+  await candidate.getByText(/Original Reading.*Unit 1.*The books I like to read/u).click();
+  await candidate.getByLabel("Publication year").fill("2026");
+  await expect(authorize).not.toBeChecked();
+  await authorize.check();
   await page.getByRole("button", { name: "Import validated passages" }).click();
   await expect(page.getByText("Passages saved.")).toBeVisible();
   const picker = page.locator(".speaking-reading-picker");
@@ -85,7 +92,7 @@ test("teacher imports and assigns a passage, student uploads local audio, and te
   expect(launched.status()).toBe(201);
   const { session } = await launched.json();
 
-  const studentContext = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: "http://127.0.0.1:4173" });
+  const studentContext = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL });
   try {
     await studentContext.addInitScript(() => localStorage.setItem("gyakuteneigo.language", "en"));
     const student = await studentContext.newPage();
@@ -115,6 +122,10 @@ test("teacher imports and assigns a passage, student uploads local audio, and te
     await student.screenshot({ path: testInfo.outputPath("student-results-tablet.png"), fullPage: true });
     await page.goto(`/quiz-strike/teacher/speaking/result/${studentTurn.participantId}`);
     await expect(page.getByRole("heading", { name: "Waiting for teacher review" })).toBeVisible();
+    await expect(page.getByText(/Recording not collected/u)).toBeVisible();
+    await page.getByText("Verify spoken words", { exact: true }).click();
+    await page.getByLabel("Verified spoken words (optional)").fill("I like reading books. My favorite subject is English.");
+    await expect(page.getByText(/Verified words matching the passage 9\/9/u)).toBeVisible();
     await page.getByRole("combobox", { name: "Reading accuracy", exact: true }).selectOption("3");
     await page.getByLabel("Comment").fill("Clear and steady when I listened in class.");
     await page.getByRole("button", { name: "Confirm assessment", exact: true }).click();

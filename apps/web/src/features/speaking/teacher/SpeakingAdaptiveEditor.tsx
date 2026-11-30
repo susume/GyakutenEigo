@@ -29,6 +29,15 @@ export default function SpeakingAdaptiveEditor({ activityId, plan, setPlan, disa
 }) {
   const { language } = useSiteTranslation();
   const ja = language === "ja";
+  const decisions = {
+    opening: ja ? "最初の質問" : "Opening question",
+    primary: ja ? "主な回答例に一致" : "Main answer cue matched",
+    alternate: ja ? "別の回答例に一致" : "Alternate answer cue matched",
+    negative: ja ? "許可された否定の回答" : "Accepted negative answer",
+    clarify: ja ? "回答を確認する質問" : "Clarification requested",
+    advance: ja ? "次の質問へ" : "Moved to the next question",
+    complete: ja ? "終了条件に到達" : "Reached the end of the conversation"
+  };
   const [sample, setSample] = useState("");
   const [responses, setResponses] = useState<string[]>([]);
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof speakingApi.previewStructured>>>();
@@ -104,7 +113,14 @@ export default function SpeakingAdaptiveEditor({ activityId, plan, setPlan, disa
       <p className="speaking-reading-notice" role="status" lang={preview?.reply || plan.steps[0]?.question ? "en" : undefined}>
         {preview?.reply || plan.steps[0]?.question || (ja ? "最初の質問を入力すると、ここに表示されます。" : "Your first question will appear here.")}
       </p>
-      {preview?.completedObjectives.length ? <p>{ja ? "達成した目標" : "Objectives matched"} · {preview.completedObjectives.join(" · ")}</p> : null}
+      {preview && <div>
+        <p>{decisions[preview.decision]}</p>
+        {!!preview.evidence?.length && <ul>{preview.evidence.map(({ objective, responseNumbers }, index) => <li key={index}>
+          {objective} · {ja ? "回答" : "Responses"} {responseNumbers.join(", ")}
+        </li>)}</ul>}
+        {!!preview.uncertainResponseNumbers?.length && <p>{ja ? "確認が必要な回答" : "Responses needing review"} · {preview.uncertainResponseNumbers.join(", ")}</p>}
+        <p>{ja ? "入力例の結果です。生徒の評価には保存されません。" : "This simulated evidence stays out of student assessment records."}</p>
+      </div>}
       <label>{ja ? "生徒の回答例" : "Sample student response"}<input maxLength={1200} value={sample} disabled={preview?.complete} onChange={(event) => setSample(event.target.value)} onKeyDown={(event) => {
         if (event.key === "Enter" && !event.nativeEvent.isComposing && sample.trim() && !preview?.complete) {
           event.preventDefault();

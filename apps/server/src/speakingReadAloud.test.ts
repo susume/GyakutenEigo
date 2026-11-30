@@ -74,12 +74,15 @@ for (const backend of ["memory", "postgres"]) {
     await send(`/activities/${otherActivity.id}/sessions`, 404, otherHeaders, { readingPassageId: first.id });
     const { session } = await send(`/activities/${activity.id}/sessions`, 201, ownerHeaders, { readingPassageId: first.id });
     assert.equal(session.readingAssignment, undefined);
-    const second = (await send("/read-aloud/passages", 201, ownerHeaders, { catalog: { ...catalog, passages: [{ ...original, text: "We made a new map." }] }, authorized: true })).passages[0];
+    const second = (await send("/read-aloud/passages", 201, ownerHeaders, { catalog: { ...catalog, passages: [{ ...original, publicationYear: 2026, text: "We made a new map." }] }, authorized: true })).passages[0];
     assert.equal(second.version, 2);
+    assert.equal(second.publicationYear, 2026);
     const { participant, token } = await send("/join", 201, {}, { code: session.joinCode });
     const student = { "x-speaking-token": token };
     const sessionPath = `/sessions/${session.id}`;
-    assert.equal((await send(sessionPath, 200, student)).session.readingAssignment.passage.text, original.text);
+    const assigned = (await send(sessionPath, 200, student)).session.readingAssignment.passage;
+    assert.equal(assigned.text, original.text);
+    assert.equal(assigned.publicationYear, undefined);
     await send(sessionPath, 401, otherHeaders);
     await send(sessionPath + "/start-session", 200, ownerHeaders, {});
     await send(sessionPath + "/finish", 409, student, {});
@@ -106,15 +109,19 @@ for (const backend of ["memory", "postgres"]) {
     assert.equal(provisional.assessmentEvidence.reading.passageVersion, 1);
     assert.equal(provisional.assessmentEvidence.reading.alignment.omissions, 1);
     assert.equal(provisional.assessmentEvidence.reading.durationMs, 60_000);
-    const draft = { expectedRevision: 0, status: "confirmed", scores: { reading_accuracy: 3, pronunciation: null, fluency: null, expression: null }, comment: "Observed in class." };
+    const draft = { expectedRevision: 0, status: "confirmed", scores: { reading_accuracy: 3, pronunciation: null, fluency: null, expression: null },
+      comment: "Observed in class.", verifiedTranscript: original.text };
     await send(resultPath, 403, otherHeaders);
     await send(resultPath + "/reading-review", 404, student, draft);
     await send(resultPath + "/reading-review", 404, otherHeaders, draft);
     const { review } = await send(resultPath + "/reading-review", 201, ownerHeaders, draft);
+    assert.equal(review.verifiedTranscript, original.text);
     await send(resultPath + "/reading-review", 409, ownerHeaders, draft);
     const submitted = (await send(resultPath, 200, student)).result;
     assert.equal(submitted.readingReview.status, "confirmed");
     assert.equal(submitted.readingReview.revision, 1);
+    assert.equal(submitted.readingReview.verifiedTranscript, undefined);
+    assert.equal(submitted.turns.find((turn: { speaker: string }) => turn.speaker === "student").text, transcript.text);
     assert.deepEqual(submitted.evaluation, provisional);
     await send(resultPath + "/reading-review", 201, ownerHeaders, { ...draft, expectedRevision: review.revision, status: "reopened" });
     assert.equal((await send(resultPath + "/reading-review", 200, ownerHeaders)).reviews.length, 2);
@@ -135,6 +142,7 @@ for (const backend of ["memory", "postgres"]) {
       await send("/read-aloud/passages", 404, ownerHeaders);
       await send(`/activities/${activity.id}/sessions`, 503, ownerHeaders, { readingPassageId: first.id });
       assert.equal((await send(resultPath, 200, student)).result.readingReview.status, "reopened");
+      assert.equal((await send(resultPath, 200, ownerHeaders)).result.readingReview.verifiedTranscript, original.text);
     }
   });
 }

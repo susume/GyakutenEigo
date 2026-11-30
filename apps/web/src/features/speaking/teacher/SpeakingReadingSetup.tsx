@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
-  defaultSpeakingReadingRubric, speakingReadingCriteria, SpeakingReadingRubricSchema, SpeakingPassageImportSchema,
-  type SpeakingPassage, type SpeakingReadingRubric
+  defaultSpeakingReadingRubric, speakingReadingCriteria, SpeakingReadingRubricSchema, SpeakingPassageImportSchema, speakingPassageKey,
+  type SpeakingPassage, type SpeakingPassageInput, type SpeakingReadingRubric
 } from "@quizstrike/shared";
 import { speakingApi } from "../../../api/client";
 import { useSiteTranslation } from "../../../ui/siteTranslation";
@@ -56,10 +56,15 @@ export default function SpeakingReadingSetup({ onChange, disabled }: {
   };
   const save = async () => {
     if (!preview || !authorized) return;
+    const validated = SpeakingPassageImportSchema.safeParse(preview);
+    if (!validated.success) {
+      setError(validated.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("\n"));
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      const result = await speakingApi.importPassages(preview, authorized);
+      const result = await speakingApi.importPassages(validated.data, authorized);
       setPassages(result.passages);
       setSelection(emptyReadingSelection);
       setPreview(undefined);
@@ -70,6 +75,13 @@ export default function SpeakingReadingSetup({ onChange, disabled }: {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Passage import failed. / 英文を登録できませんでした。");
     } finally { setBusy(false); }
+  };
+  const editCandidate = (index: number, changes: Partial<SpeakingPassageInput>) => {
+    setPreview((current) => current && {
+      ...current, passages: current.passages.map((item, position) => position === index ? { ...item, ...changes } : item)
+    });
+    setAuthorized(false);
+    setError("");
   };
   const selected = passages.find((item) => item.id === selection.passageId);
   const total = rubric.reduce((sum, item) => sum + item.weight, 0);
@@ -107,9 +119,30 @@ export default function SpeakingReadingSetup({ onChange, disabled }: {
         <button type="button" className="speaking-outline-button" onClick={() => check(JSON.stringify(sampleCatalog, null, 2))}>{ja ? "オリジナル例文を使う" : "Load original sample catalog"}</button>
       </div>
       {preview && <>
-        <ol>{preview.passages.map((passage, index) => <li key={index}><details><summary>
-          {passage.grade} · {passage.textbook} · {passage.edition} · Unit {passage.unit} · Part {passage.part} {passage.title}
-        </summary><p lang="en" className="speaking-reading-passage">{passage.text}</p></details></li>)}</ol>
+        <p role="status">{ja ? `${preview.passages.length}件の候補を確認して承認してください。` : `Review and approve ${preview.passages.length} candidate passages.`}</p>
+        <ol>{preview.passages.map((passage, index) => {
+          const registered = passages.find((item) => speakingPassageKey(item) === speakingPassageKey(passage));
+          const differentEdition = passages.some((item) => item.grade === passage.grade &&
+            item.textbook.normalize("NFKC").toLowerCase() === passage.textbook.normalize("NFKC").toLowerCase() && item.edition !== passage.edition);
+          return <li key={index}><details className="speaking-reading-disclosure"><summary>
+            {passage.grade} · {passage.textbook} · {passage.edition} {passage.publicationYear ?? ""} · Unit {passage.unit} · Part {passage.part} {passage.title}
+          </summary><div className="speaking-reading-form">
+            {registered && <p>{ja ? `登録済みの版 v${registered.version} と比較してください。` : `Compare with library version v${registered.version}. Changes create a new version.`}</p>}
+            {differentEdition && <p>{ja ? "同じ教科書に別の版があります。版の表記を確認してください。" : "The library has another edition of this textbook. Verify the edition label."}</p>}
+            <div className="speaking-reading-selectors">
+              <label>{ja ? "学年" : "Grade"}<input type="number" min={1} max={12} value={passage.grade || ""} onChange={(event) => editCandidate(index, { grade: Number(event.target.value) })} /></label>
+              {([
+                ["textbook", ja ? "教科書" : "Textbook"], ["publisher", ja ? "出版社" : "Publisher"],
+                ["edition", ja ? "版" : "Edition"], ["unit", "Unit"], ["part", "Part"], ["title", ja ? "タイトル" : "Title"]
+              ] as const).map(([key, label]) => <label key={key}>{label}<input maxLength={100} value={passage[key] ?? ""}
+                onChange={(event) => editCandidate(index, { [key]: event.target.value || (key === "title" || key === "publisher" ? undefined : "") })} /></label>)}
+              <label>{ja ? "発行年" : "Publication year"}<input type="number" min={1800} max={2100} value={passage.publicationYear ?? ""}
+                onChange={(event) => editCandidate(index, { publicationYear: event.target.value ? Number(event.target.value) : undefined })} /></label>
+            </div>
+            <label>{ja ? "元の英文" : "Original English passage"}<textarea lang="en" rows={4} maxLength={3000} value={passage.text}
+              onChange={(event) => editCandidate(index, { text: event.target.value })} /></label>
+          </div></details></li>;
+        })}</ol>
         <label className="speaking-reading-check">
           <input type="checkbox" checked={authorized} onChange={(event) => setAuthorized(event.target.checked)} />
           <span>{ja ? "この英文をクラスと共有する許可があります。" : "I have permission to share these passages with my class."}</span>

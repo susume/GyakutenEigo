@@ -1,5 +1,7 @@
 # SpeakCheck Phase 3
 
+[Phase 4 validation and rollout](speaking-phase-4.md) documents the current import review, teacher transcript verification and qualification procedures.
+
 ## Operating the pilots
 
 | Capability | Switch | Scope |

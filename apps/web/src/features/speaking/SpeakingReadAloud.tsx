@@ -26,8 +26,8 @@ export default function SpeakingReadAloud({ classroom, onJoin }: { classroom?: C
       <div>
         <h1>{ja ? "音読チェック" : "Read Aloud"}</h1>
         <p>{classroom
-          ? (ja ? "英文を読んだ録音を選んで提出しましょう。" : "Read the passage, then choose your recording.")
-          : (ja ? "練習する英文を選びましょう。" : "Choose a passage to practice.")}</p>
+          ? (ja ? "先生が確認する課題です。英文を読んだ録音を1回提出できます。" : "Teacher-assigned assessment. Read the passage and submit one attempt for teacher review.")
+          : (ja ? "練習する英文を選びましょう。何度でも練習できます。成績には反映されません。" : "Choose a passage and practise as often as you like. Practice does not count toward a grade.")}</p>
       </div>
       {!classroom && <button type="button" className="speaking-text-button" onClick={onJoin}>{ja ? "コードで課題に参加" : "Join an assignment"}</button>}
       {classroom && recordingAvailable && <a href={`#${recordingId}`} className="speaking-text-button speaking-reading-panel-jump">{ja ? "録音ファイルへ" : "Go to recording"}</a>}

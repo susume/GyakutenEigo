@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import type { SpeakingLocalSpeechReadiness } from "@quizstrike/shared";
+import { alignSpeakingReading, provisionalReadingAccuracy, type SpeakingLocalSpeechReadiness } from "@quizstrike/shared";
 import { getApiUrl } from "../../../api/client";
 import { useSiteTranslation } from "../../../ui/siteTranslation";
 import { createSpeakingAudioRecorder } from "../speakingRecorder";
 import { BrowserSpeechRecognizer, speakCheckRecognizer } from "./browserSpeech";
-import { localSpeechMessage, readinessPhrase, readingBenchmarkMetrics, speechBenchmarkMetrics, speechWordErrorRate } from "./diagnostics";
+import { downloadSpeakCheckMeasurements, localSpeechMessage, readinessPhrase, readingBenchmarkMetrics, speechBenchmarkMetrics, speechWordErrorRate } from "./diagnostics";
+import { LocalSpeechError } from "./audio";
+import ReadingCalibration from "./ReadingCalibration";
 import { defaultLocalSpeechModel, localSpeechModels, localSpeechRuntimeBytes, type LocalSpeechModel } from "./models";
 import type { LocalSpeechBackend, LocalSpeechPreparation, LocalSpeechProgress, LocalTranscript } from "./protocol";
 
@@ -19,7 +21,8 @@ type Props = {
 };
 
 export default function SpeakingLocalReadiness({ diagnostic = false, structured = false, report, onReady }: Props) {
-  const { t } = useSiteTranslation();
+  const { t, language } = useSiteTranslation();
+  const ja = language === "ja";
   const [engine] = useState(() => diagnostic ? new BrowserSpeechRecognizer() : speakCheckRecognizer);
   const [model, setModel] = useState<LocalSpeechModel>(defaultLocalSpeechModel);
   const [preferredBackend, setPreferredBackend] = useState<LocalSpeechBackend>();
@@ -40,11 +43,19 @@ export default function SpeakingLocalReadiness({ diagnostic = false, structured 
   const [classroomNoise, setClassroomNoise] = useState(false);
   const [benchmarkRuns, setBenchmarkRuns] = useState<object[]>([]);
   const [startups, setStartups] = useState<LocalSpeechPreparation[]>([]);
+  const [sampleSource, setSampleSource] = useState<"synthetic" | "developer" | "authorized_learner">("synthetic");
+  const [failures, setFailures] = useState<object[]>([]);
   const [serverConnected, setServerConnected] = useState(false);
   const [ready, setReady] = useState(false);
   const [storage, setStorage] = useState<number>();
   const task = useRef<AbortController | undefined>(undefined);
   const record = useRef<{ stop: () => void; cancel: () => void } | undefined>(undefined);
+
+  const logFailure = (stage: "startup" | "cached-startup" | "inference" | "microphone", reason: unknown) => {
+    if (diagnostic) setFailures((runs) => [...runs.slice(-59), {
+      stage, model, sampleSource, code: reason instanceof LocalSpeechError ? reason.code : "unknown"
+    }]);
+  };
 
   useEffect(() => {
     return () => {
@@ -111,6 +122,7 @@ export default function SpeakingLocalReadiness({ diagnostic = false, structured 
       }
     } catch (reason) {
       if (!controller.signal.aborted) {
+        logFailure(cachedOnly ? "cached-startup" : "startup", reason);
         setError(localSpeechMessage(reason));
         await downloading;
         await report?.("issue", controller.signal).catch(() => undefined);
@@ -160,9 +172,10 @@ export default function SpeakingLocalReadiness({ diagnostic = false, structured 
       };
       recorder.start();
       setRecording(true);
-    } catch {
+    } catch (reason) {
       stream?.getTracks().forEach((track) => track.stop());
       if (!controller.signal.aborted) {
+        logFailure("microphone", reason);
         setError("Check microphone permission and try recording again.");
         await report?.("issue", controller.signal).catch(() => undefined);
       }
@@ -192,7 +205,7 @@ export default function SpeakingLocalReadiness({ diagnostic = false, structured 
       if (diagnostic) {
         const { text, chunks: _chunks, ...timings } = result;
         setBenchmarkRuns((runs) => [...runs.slice(-59), {
-          preparation, ...timings, totalMs, classroomNoise, noSpeechControl, ...speechBenchmarkMetrics(reference, text, noSpeechControl),
+          preparation, ...timings, sampleSource, totalMs, classroomNoise, noSpeechControl, ...speechBenchmarkMetrics(reference, text, noSpeechControl),
           ...(readingBenchmark && !noSpeechControl && readingPassage.trim()
             ? { reading: readingBenchmarkMetrics(readingPassage, reference, text) } : {})
         }]);
@@ -211,6 +224,7 @@ export default function SpeakingLocalReadiness({ diagnostic = false, structured 
       if (report) setServerConnected(true);
     } catch (reason) {
       if (!controller.signal.aborted) {
+        logFailure("inference", reason);
         setError(localSpeechMessage(reason));
         await report?.("issue", controller.signal).catch(() => undefined);
       }
@@ -224,15 +238,22 @@ export default function SpeakingLocalReadiness({ diagnostic = false, structured 
   const alignment = transcript && speechBenchmarkMetrics(reference, transcript.text, noSpeechControl);
   const readingAlignment = transcript && readingBenchmark && !noSpeechControl && readingPassage.trim()
     ? readingBenchmarkMetrics(readingPassage, reference, transcript.text) : undefined;
+  const passageAlignment = readingAlignment && transcript ? alignSpeakingReading(readingPassage, transcript.text) : undefined;
   const canCheck = preparation && (diagnostic || preparation.modelCached) && sample && (diagnostic ? noSpeechControl || reference.trim() : played);
   const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   return <>
-    <h2>{t("On-device speech check")}</h2>
-    <p>{t(structured
+    {diagnostic ? <h1>{ja ? "SpeakCheck テストラボ" : "SpeakCheck Test Lab"}</h1> : <h2>{t("On-device speech check")}</h2>}
+    {!diagnostic && <p>{t(structured
       ? "Prepare before class. Your recording stays on this device. The conversation and feedback use SpeakCheck’s structured rules."
-      : "Prepare before class. Your recording stays on this device. The conversation and feedback use the activity’s configured service.")}</p>
+      : "Prepare before class. Your recording stays on this device. The conversation and feedback use the activity’s configured service.")}</p>}
     {diagnostic && <>
       <p>{t("Use authorized recordings and verified transcripts. The benchmark export contains measurements without audio or transcript text.")}</p>
+      <label>{ja ? "録音の種類" : "Recording source"}<select value={sampleSource} disabled={busy || recording}
+        onChange={(event) => { setSampleSource(event.target.value as typeof sampleSource); setTranscript(undefined); }}>
+        <option value="synthetic">{ja ? "合成音声" : "Synthetic audio"}</option>
+        <option value="developer">{ja ? "開発者の音声" : "Developer audio"}</option>
+        <option value="authorized_learner">{ja ? "許可を得た学習者の音声" : "Authorized learner audio"}</option>
+      </select></label>
       <label>{t("Speech model")}<select value={model} disabled={busy || recording} onChange={(event) => { setModel(event.target.value as LocalSpeechModel); setPreparation(undefined); setTranscript(undefined); }}>
         {Object.entries(localSpeechModels).map(([id, value]) => <option value={id} key={id}>{value.label}</option>)}
       </select></label>
@@ -255,6 +276,7 @@ export default function SpeakingLocalReadiness({ diagnostic = false, structured 
       {busy && progress?.stage === "download" && t("Downloading the speech model · {value0} of {value1} MB", { value0: mb(progress.loaded), value1: mb(progress.total) })}
       {preparation && t("Model loaded · {value0} · {value1} ms", { value0: preparation.backend, value1: preparation.initMs })}
       {diagnostic && preparation && <p>{t(preparation.cached ? "Cached startup" : "Startup with model downloads")} · {t("Model assets fetched: {value0} MB", { value0: mb(preparation.downloadedBytes) })}</p>}
+      {diagnostic && preparation && <details><summary>{ja ? "モデルのバージョン" : "Model version"}</summary><p>{localSpeechModels[preparation.model].revision}</p></details>}
     </div>
     {busy && progress?.stage === "download" && <progress aria-label={t("Downloading the speech model")} value={progress.loaded} max={progress.total} />}
     <p>{t("Record this sentence, then play your recording.")} <strong lang="en">{readinessPhrase}</strong></p>
@@ -280,7 +302,7 @@ export default function SpeakingLocalReadiness({ diagnostic = false, structured 
         {alignment.missedSpeech && <p>{t("No words recognized for a recording with speech.")}</p>}
         {alignment.hallucinatedSpeech && <p>{t("Words were recognized in the no-speech control.")}</p>}
       </>}
-      {readingAlignment && <dl>{([
+      {readingAlignment && <dl className="speaking-reading-metrics">{([
         ["Recognition compared with verified speech", readingAlignment.recognitionAgainstSpoken],
         ["Verified speech compared with the passage", readingAlignment.spokenAgainstPassage],
         ["Recognition compared with the passage", readingAlignment.recognitionAgainstPassage]
@@ -288,15 +310,21 @@ export default function SpeakingLocalReadiness({ diagnostic = false, structured 
       {diagnostic && transcript.text && <p lang="en">{transcript.text}</p>}
       <p>{t(serverConnected ? "Server connected" : "Server connection unconfirmed")}</p>
     </div>}
-    {diagnostic && (benchmarkRuns.length > 0 || startups.length > 0) && <button type="button" className="speaking-outline-button" onClick={() => {
-      const metrics = { version: 2, browser: navigator.userAgent, approximateDeviceMemoryGiB: deviceMemory, startups, benchmarkRuns };
-      const url = URL.createObjectURL(new Blob([JSON.stringify(metrics, null, 2)], { type: "application/json" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "speakcheck-benchmark.json";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1_000);
-    }}>{t("Export benchmark measurements")}</button>}
+    {diagnostic && transcript && passageAlignment && <details className="speaking-reading-disclosure">
+      <summary>{ja ? "英文と文字起こしの差分" : "Passage and recognizer word differences"}</summary>
+      <ol>{passageAlignment.words.filter((word) => word.kind !== "match").map((word, index) => <li key={index}>
+        {word.kind === "substitution" ? (ja ? "置き換え" : "Substitution")
+          : word.kind === "omission" ? (ja ? "抜けた語" : "Omission") : (ja ? "追加された語" : "Insertion")}
+        {" · "}<span lang="en">{word.reference ?? "—"} → {word.recognized ?? "—"}</span>
+      </li>)}</ol>
+    </details>}
+    {diagnostic && transcript && passageAlignment && <ReadingCalibration source={sampleSource}
+      accuracy={provisionalReadingAccuracy(passageAlignment, transcript.status !== "recognized")} />}
+    {diagnostic && (benchmarkRuns.length > 0 || startups.length > 0 || failures.length > 0) &&
+      <button type="button" className="speaking-outline-button" onClick={() => downloadSpeakCheckMeasurements("speakcheck-benchmark.json", {
+        version: 3, startups, benchmarkRuns, failures,
+        modelRevisions: Object.fromEntries(Object.entries(localSpeechModels).map(([key, value]) => [key, value.revision]))
+      })}>{t("Export benchmark measurements")}</button>}
     {!diagnostic && <p>{t("Try the saved model first. If it is missing, prepare the model on the school network before the lesson.")}</p>}
     {error && <p className="speaking-error" role="alert">{t(error)}</p>}
     {ready && <p role="status">{t("Ready to speak")}</p>}

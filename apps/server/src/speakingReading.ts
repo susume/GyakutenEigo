@@ -1,5 +1,5 @@
 import {
-  SPEAKCHECK_MOONSHINE, SPEAKING_READING_VERSION, alignSpeakingReading, speakingReadingCriteria,
+  SPEAKCHECK_MOONSHINE, SPEAKING_READING_VERSION, alignSpeakingReading, provisionalReadingAccuracy, speakingReadingCriteria,
   type SpeakingEvaluation, type SpeakingNativeLanguage, type SpeakingReadingAssignment, type SpeakingTurn
 } from "@quizstrike/shared";
 
@@ -9,10 +9,8 @@ export function assessSpeakingReading(
 ): SpeakingEvaluation {
   const ja = language === "ja";
   const alignment = alignSpeakingReading(assignment.passage.text, turn?.text ?? "");
-  const hasEvidence = !!turn && !turn.transcriptionUncertain && alignment.referenceWords > 0;
-  // Experimental text-alignment bands. Each edit is counted once.
-  const accuracy = Math.max(0, 1 - (alignment.wordErrorRate ?? 1));
-  const level = accuracy >= .95 ? 4 : accuracy >= .8 ? 3 : accuracy >= .65 ? 2 : accuracy >= .4 ? 1 : 0;
+  const level = provisionalReadingAccuracy(alignment, !turn || Boolean(turn.transcriptionUncertain));
+  const hasEvidence = level !== null;
   const review = ja ? "先生による確認が必要です。" : "Teacher review is needed.";
   const basis = ja ? "教科書の英文と端末の文字起こしを比較しました。" : "This estimate compares the reference and the device transcript.";
   const criteria = assignment.rubric.filter((item) => item.weight > 0);

@@ -170,7 +170,7 @@ export default function SpeakingPracticeApp({ initialPath }: { initialPath?: str
       {route.kind === "session" && <SpeakingSessionPage key={route.id} navigate={navigate} sessionId={route.id} />}
       {route.kind === "prepare" && (route.id
         ? <SpeakingSessionPage key={"prepare-" + route.id} navigate={navigate} sessionId={route.id} showPreparation />
-        : <div className="speaking-page-shell"><SpeakingTopbar navigate={navigate} student /><main className="speaking-form-card speaking-local-prep"><Suspense fallback={null}><SpeakingLocalReadiness diagnostic /></Suspense></main></div>)}
+        : <div className="speaking-page-shell"><SpeakingTopbar navigate={navigate} student /><main className="speaking-form-card speaking-local-prep speaking-local-diagnostics"><Suspense fallback={null}><SpeakingLocalReadiness diagnostic /></Suspense></main></div>)}
       {route.kind === "result" && <SpeakingResultPageV2 key={route.id} navigate={navigate} participantId={route.id} />}
     </div>
   );

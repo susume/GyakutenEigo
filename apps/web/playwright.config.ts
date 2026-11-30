@@ -9,6 +9,11 @@ if (speakingTestDatabase && !["127.0.0.1", "localhost", "[::1]"].includes(new UR
   throw new Error("SPEAKCHECK_TEST_DATABASE_URL must identify a disposable loopback PostgreSQL database.");
 }
 const reuseExistingServer = !speakingTestDatabase && process.env.CI !== "true";
+const previewPort = process.env.SPEAKCHECK_TEST_PREVIEW_PORT ?? "4173";
+if (!/^\d+$/u.test(previewPort) || Number(previewPort) < 1 || Number(previewPort) > 65535) {
+  throw new Error("SPEAKCHECK_TEST_PREVIEW_PORT must be a valid loopback port.");
+}
+const previewOrigin = `http://127.0.0.1:${previewPort}`;
 const installedChromePath = [
   process.env.ProgramFiles ? join(process.env.ProgramFiles, "Google", "Chrome", "Application", "chrome.exe") : undefined,
   process.env["ProgramFiles(x86)"] ? join(process.env["ProgramFiles(x86)"], "Google", "Chrome", "Application", "chrome.exe") : undefined,
@@ -29,7 +34,7 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         ...(installedChromePath ? { launchOptions: { executablePath: installedChromePath } } : {}),
-        baseURL: "http://127.0.0.1:4173",
+        baseURL: previewOrigin,
         contextOptions: { reducedMotion: "reduce" },
         trace: "retain-on-failure",
         screenshot: "only-on-failure",
@@ -43,7 +48,7 @@ export default defineConfig({
         ...devices["iPad (gen 7)"],
         browserName: "chromium",
         ...(installedChromePath ? { launchOptions: { executablePath: installedChromePath } } : {}),
-        baseURL: "http://127.0.0.1:4173",
+        baseURL: previewOrigin,
         contextOptions: { reducedMotion: "reduce" },
         trace: "retain-on-failure",
         screenshot: "only-on-failure",
@@ -67,9 +72,9 @@ export default defineConfig({
       timeout: 120_000
     },
     {
-      command: "npm run preview -w @quizstrike/web -- --host 127.0.0.1 --port 4173 --strictPort",
+      command: `npm run preview -w @quizstrike/web -- --host 127.0.0.1 --port ${previewPort} --strictPort`,
       cwd: workspaceRoot,
-      url: "http://127.0.0.1:4173/join",
+      url: `${previewOrigin}/join`,
       reuseExistingServer,
       timeout: 120_000
     }

@@ -63,6 +63,8 @@ the existing session-bound turn route. The evaluation job aligns the transcript
 with the passage locally on the API. PostgreSQL stores provisional evidence
 and an append-only record of teacher decisions. See the [Phase 3 runbook](docs/speaking-phase-3.md).
 
+Phase 4 optionally records verified spoken words inside the existing owner-only review JSON. Historical passage snapshots, device transcripts and provisional evaluations remain separate. The diagnostics build runs recognition, reading comparison and calibration in the tab. Only purpose-built measurement exports are downloaded. See the [Phase 4 runbook](docs/speaking-phase-4.md).
+
 The deployed service is intentionally single-instance:
 
 - process-local rooms, join-code directory, room leases/fencing, sockets,
