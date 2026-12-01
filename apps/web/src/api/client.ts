@@ -395,7 +395,7 @@ export const speakingApi = {
   addToSet: (setId: string, activityId: string) => api(`/api/speaking/sets/${encodeURIComponent(setId)}/activities/${encodeURIComponent(activityId)}`, { method: "POST" }),
   removeFromSet: (setId: string, activityId: string) => api(`/api/speaking/sets/${encodeURIComponent(setId)}/activities/${encodeURIComponent(activityId)}`, { method: "DELETE" }),
   reorderSet: (setId: string, activityIds: string[]) => api(`/api/speaking/sets/${encodeURIComponent(setId)}/order`, { method: "PATCH", body: JSON.stringify({ activityIds }) }),
-  createActivity: (body: SpeakingCreateActivityInput) => api("/api/speaking/activities", { method: "POST", body: JSON.stringify(body) }),
+  createActivity: (body: SpeakingCreateActivityInput, signal?: AbortSignal) => api("/api/speaking/activities", { method: "POST", body: JSON.stringify(body), signal }),
   updateActivity: (id: string, body: SpeakingCreateActivityInput) => api(`/api/speaking/activities/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
   contextImageUrl: (id: string) => `${getApiUrl()}/api/speaking/context-images/${encodeURIComponent(id)}`,
   uploadContextImage: (file: Blob) => api<{ image: { id: string; url: string; mimeType: string; byteLength: number; width: number; height: number } }>("/api/speaking/context-images", { method: "POST", headers: { "Content-Type": file.type }, body: file }),
@@ -408,7 +408,7 @@ export const speakingApi = {
     method: "POST",
     ...(setId || localTranscription || structured || reading ? { body: JSON.stringify({ setId, localTranscription, ...(structured ? { structured: true, structuredPlan: structured.steps ? structured : undefined } : {}), ...(reading ? { readingPassageId: reading.passageId, readingRubric: reading.rubric } : {}) }) } : {})
   }),
-  readingAvailability: () => api<{ enabled: boolean }>("/api/speaking/read-aloud"),
+  readingAvailability: (signal?: AbortSignal) => api<{ enabled: boolean }>("/api/speaking/read-aloud", { signal }),
   passages: (signal?: AbortSignal) => api<{ passages: SpeakingPassage[] }>("/api/speaking/read-aloud/passages", { signal }),
   importPassages: (catalog: unknown, authorized: boolean) => api<{ passages: SpeakingPassage[] }>("/api/speaking/read-aloud/passages", { method: "POST", body: JSON.stringify({ catalog, authorized }) }),
   previewStructured: (activityId: string, plan: SpeakingStructuredPlan, responses: string[]) => api<{

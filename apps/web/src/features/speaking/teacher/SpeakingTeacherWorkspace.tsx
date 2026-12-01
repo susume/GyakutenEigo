@@ -72,6 +72,7 @@ import { formatDuration } from "../speakingData";
 import { ResultPanel, scoreFor } from "../SpeakingResultPanel";
 import { SpeakingReadingResults } from "../SpeakingReadingResults";
 import SpeakingReadingSetup from "./SpeakingReadingSetup";
+import SpeakingReadAloudTab from "./SpeakingReadAloudTab";
 import SpeakingAdaptiveEditor, { emptyAdaptivePlan } from "./SpeakingAdaptiveEditor";
 import { SpeakingStructuredPlanSchema, type SpeakingParticipantResult, type SpeakingPassage, type SpeakingReadingRubric, type SpeakingStructuredPlan } from "@quizstrike/shared";
 import { SpeakingKeywords, SpeakingReferenceSheet } from "../SpeakingSupportPanel";
@@ -185,7 +186,8 @@ const parseTeacherRoute = (path: string) => {
     };
   if (segments[1] === "teacher" && segments[2] === "result" && segments[3])
     return { kind: "teacher-result" as const, id: segments[3] };
-  return { kind: "teacher" as const, tab: segments[2] === "core" ? "core" as const : "tests" as const };
+  const tab: DashboardTab = segments[2] === "core" || segments[2] === "read-aloud" ? segments[2] : "tests";
+  return { kind: "teacher" as const, tab };
 };
 
 const toSpeakingTeacherPath = (path: string) => {
@@ -295,7 +297,7 @@ export function SpeakingTeacherWorkspace({
   );
 }
 
-type DashboardTab = "tests" | "core";
+type DashboardTab = "tests" | "core" | "read-aloud";
 type CoreLibraryView =
   | { kind: "collections" }
   | { kind: "categories"; collectionId: SpeakingLibraryCollection }
@@ -313,13 +315,14 @@ const speakingCollection = (activity: Pick<SpeakingActivity, "scenarioResources"
 const speakingMinutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
 
 function SpeakingTeacherDashboard({ navigate, initialTab = "tests" }: { navigate: Navigate; initialTab?: DashboardTab }) {
-  const { t, locale } = useSiteTranslation();
+  const { t, locale, language } = useSiteTranslation();
   const [library, setLibrary] = useState<SpeakingLibraryItem[]>([]);
   const [coreLibrary, setCoreLibrary] = useState<SpeakingActivity[]>(() => coreFallbackActivities());
   const [sets, setSets] = useState<SpeakingSetSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab);
+  const activeTab = initialTab;
+  const setActiveTab = (tab: DashboardTab) => navigate(tab === "tests" ? "/speak/teacher" : `/speak/teacher/${tab}`);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [skill, setSkill] = useState("all");
@@ -360,7 +363,6 @@ function SpeakingTeacherDashboard({ navigate, initialTab = "tests" }: { navigate
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
   useEffect(() => {
     if (!previewTemplate) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -499,8 +501,8 @@ function SpeakingTeacherDashboard({ navigate, initialTab = "tests" }: { navigate
               <h1>{t("Speaking Tasks")}</h1>
               <p>{t("Create real communication tasks and collect evidence of what students can do.")}</p>
             </div>
-            <button className="speaking-primary-button speaking-new-test-button" type="button" onClick={() => navigate("/speak/teacher/create")}>
-              <Plus size={18} aria-hidden="true" />{" "}{t("New Speaking Task")}</button>
+            {activeTab !== "read-aloud" && <button className="speaking-primary-button speaking-new-test-button" type="button" onClick={() => navigate("/speak/teacher/create")}>
+              <Plus size={18} aria-hidden="true" />{" "}{t("New Speaking Task")}</button>}
           </div>
           {error && <p className="speaking-error speaking-dashboard-error" role="status">{t(error)}</p>}
           <div className="speaking-library-tabs speaking-dashboard-tabs" role="tablist" aria-label={t("Speaking Tasks library")}>
@@ -508,6 +510,8 @@ function SpeakingTeacherDashboard({ navigate, initialTab = "tests" }: { navigate
             </button>
             <button type="button" role="tab" aria-selected={activeTab === "core"} className={activeTab === "core" ? "is-active" : ""} onClick={() => setActiveTab("core")}>{t("Core Library")}{" "}<span>{coreLibrary.length}</span>
             </button>
+            <button id="speaking-read-aloud-tab" type="button" role="tab" aria-selected={activeTab === "read-aloud"} aria-controls="speaking-read-aloud-panel"
+              className={activeTab === "read-aloud" ? "is-active" : ""} onClick={() => setActiveTab("read-aloud")}>{language === "ja" ? "音読チェック" : "Read Aloud"}</button>
             <button type="button" role="tab" aria-selected={false} onClick={() => navigate("/speak/teacher/sets")}>{t("My Sets")}{" "}<span>{sets.length}</span>
             </button>
           </div>
@@ -519,6 +523,8 @@ function SpeakingTeacherDashboard({ navigate, initialTab = "tests" }: { navigate
               {library.length ? visibleItems.length ? <div className="speaking-activity-list speaking-dashboard-activity-list">{visibleItems.map((item) => <TeacherActivityRow key={item.activity.id} item={item} sets={sets} navigate={navigate} onRefresh={load} />)}</div> : <SpeakingNoMatches onClear={clearFilters} /> : <div className="speaking-empty-card"><img className="speaking-empty-art" src="/assets/speaking/empty-performance-tests.webp" alt="" width={132} height={132} /><h2>{t("Create your first Speaking Task")}</h2><p>{t("Start with a core scenario or build an open-ended conversation from scratch.")}</p><button type="button" className="speaking-primary-button" onClick={() => setActiveTab("core")}>{t("Browse Core Library")}</button></div>}
               {completedItems.length > 0 && <section className="speaking-recent-sessions" aria-labelledby="recent-completed-sessions"><div className="speaking-section-title"><div><span className="speaking-card-kicker">{t("Classroom history")}</span><h2 id="recent-completed-sessions">{t("Recent completed sessions")}</h2></div><button type="button" className="speaking-text-button" onClick={() => navigate("/speak/teacher/reports")}>{t("View reports")}{" "}<ArrowRight size={15} aria-hidden="true" /></button></div><div className="speaking-recent-session-list">{completedItems.map((item) => <div className="speaking-recent-session" key={item.activity.id}><div><strong>{item.activity.title}</strong><span>{t(item.sessionCount === 1 ? "{value0} session" : "{value0} sessions", { value0: item.sessionCount })} · {item.lastSessionAt ? t("Completed {value0}", { value0: new Date(item.lastSessionAt).toLocaleDateString(locale) }) : t("Completed recently")}</span></div><span className="speaking-status-pill speaking-status-ended">{t("Completed")}</span></div>)}</div></section>}
             </>
+          ) : activeTab === "read-aloud" ? (
+            <SpeakingReadAloudTab onOpen={(activityId) => navigate(`/speak/teacher/activity/${encodeURIComponent(activityId)}?mode=read-aloud`)} />
           ) : (
             <section className="speaking-core-library" aria-labelledby="core-library-heading">
               {showCoreTaskResults ? (
@@ -1654,7 +1660,9 @@ function SpeakingActivityDetailPage({
   const [structuredSelected, setStructuredSelected] = useState(false);
   const [structuredScript, setStructuredScript] = useState("");
   const hasLaunchModes = readingEnabled || adaptiveEnabled;
-  const selectedMode = launchMode ?? (independentOnly ? structuredEnabled ? "structured" : "reading" : "standard");
+  const fromReadAloud = new URLSearchParams(window.location.search).get("mode") === "read-aloud";
+  const defaultsToReading = readingEnabled && (fromReadAloud || sessions[0]?.reading);
+  const selectedMode = launchMode ?? (defaultsToReading ? "reading" : independentOnly ? structuredEnabled ? "structured" : "reading" : "standard");
   const readingMode = readingEnabled && selectedMode === "reading";
   const useStructured = structuredEnabled && (hasLaunchModes ? selectedMode === "structured" : independentOnly || structuredSelected);
   const adaptiveValid = !useStructured || !adaptiveEnabled || SpeakingStructuredPlanSchema.safeParse(adaptivePlan).success;
@@ -1792,9 +1800,9 @@ function SpeakingActivityDetailPage({
           <button
             type="button"
             className="speaking-text-button"
-            onClick={() => navigate("/speak/teacher")}
+            onClick={() => navigate(fromReadAloud ? "/speak/teacher/read-aloud" : "/speak/teacher")}
           >
-            <ArrowLeft size={16} aria-hidden="true" />{t("All activities")}</button>
+            <ArrowLeft size={16} aria-hidden="true" />{fromReadAloud ? (language === "ja" ? "音読チェックに戻る" : "Back to Read Aloud") : t("All activities")}</button>
           <div className="speaking-share-header">
             <div>
               <span className="speaking-eyebrow">

@@ -1,29 +1,58 @@
 import { expect, test } from "@playwright/test";
 
 const sampleWav = process.env.SPEAKING_E2E_WAV;
-test.skip(!sampleWav || process.env.SPEAKING_READ_ALOUD_ENABLED !== "true", "Enable Read Aloud on the disposable API and provide an original synthetic WAV.");
+
+test("the Read Aloud tab stays visible when the pilot is disabled", async ({ page, request }, testInfo) => {
+  const signup = await request.post("/api/auth/signup", { data: { name: "Reading Navigation Teacher", email: `reading-navigation-${Date.now()}@example.test`, password: "synthetic-reading-pass" } });
+  expect(signup.status()).toBe(201);
+  const { token } = await signup.json();
+  await page.addInitScript((value) => {
+    localStorage.setItem("quizstrike_token", value);
+    localStorage.setItem("gyakuteneigo.language", "en");
+  }, token);
+  await page.route("**/api/speaking/read-aloud", (route) => route.fulfill({ json: { enabled: false } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/quiz-strike/teacher/speaking");
+  const tabs = page.getByRole("tablist", { name: "Speaking Tasks library" });
+  await expect(tabs.getByRole("tab").nth(1)).toContainText("Core Library");
+  await expect(tabs.getByRole("tab").nth(2)).toHaveText("Read Aloud");
+  const readingTab = tabs.getByRole("tab", { name: "Read Aloud", exact: true });
+  await expect(readingTab).toBeInViewport();
+  await readingTab.click();
+  await expect(page).toHaveURL(/\/teacher\/speaking\/read-aloud$/u);
+  await expect(page.getByText(/Read Aloud is disabled/u)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create Read Aloud task" })).toBeHidden();
+  await page.reload();
+  await expect(readingTab).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText(/Read Aloud is disabled/u)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: testInfo.outputPath("read-aloud-tab-mobile.png"), fullPage: true });
+});
 
 test("teacher imports and assigns a passage, student uploads local audio, and teacher confirms", async ({ page, browser, request, baseURL }, testInfo) => {
+  test.skip(!sampleWav || process.env.SPEAKING_READ_ALOUD_ENABLED !== "true", "Enable Read Aloud on the disposable API and provide an original synthetic WAV.");
   test.setTimeout(250_000);
   page.setDefaultTimeout(15_000);
   const signup = await request.post("/api/auth/signup", { data: { name: "Synthetic Reading Teacher", email: `reading-${Date.now()}@example.test`, password: "synthetic-reading-pass" } });
   expect(signup.status()).toBe(201);
   const { token } = await signup.json();
-  const headers = { Authorization: `Bearer ${token}` };
-  const created = await request.post("/api/speaking/activities", { headers, data: {
-    title: "Original reading assessment", scenario: "Read the assigned passage.", aiRole: "Classmate", studentRole: "Student",
-    level: "beginner", difficulty: "easy", nativeLanguage: "en", durationSeconds: 180, identifierMode: "nickname",
-    mode: "assessment", targetExpressions: [],
-    rubric: [{ id: "communication", name: "Communication", description: "Give a clear answer.", enabled: true }]
-  } });
-  expect(created.status()).toBe(201);
-  const { activity } = await created.json();
   await page.addInitScript((value) => {
     localStorage.setItem("quizstrike_token", value);
     localStorage.setItem("gyakuteneigo.language", "en");
   }, token);
-  await page.goto(`/quiz-strike/teacher/speaking/activity/${activity.id}`);
+  await page.goto("/quiz-strike/teacher/speaking");
+  await page.getByRole("tab", { name: "Read Aloud", exact: true }).click();
+  await page.getByLabel("Task name", { exact: true }).fill("Original reading assessment");
+  await page.screenshot({ path: testInfo.outputPath("read-aloud-tab-desktop.png"), fullPage: true });
+  const creation = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/speaking/activities"));
+  await page.getByRole("button", { name: "Create Read Aloud task", exact: true }).click();
+  const created = await creation;
+  expect(created.status()).toBe(201);
+  const { activity } = await created.json();
   await expect(page.getByRole("heading", { name: activity.title, exact: true })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Read Aloud", exact: true })).toBeChecked();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Read Aloud", exact: true })).toBeChecked();
   const skipLink = page.getByRole("link", { name: "Skip to main content", exact: true });
   await expect(skipLink).toHaveCSS("clip-path", "inset(50%)");
   await page.keyboard.press("Tab");
