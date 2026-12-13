@@ -122,7 +122,9 @@ test("Classic movement reaches the server after the student turns more than four
   await page.getByRole("button", { name: "Join game", exact: true }).click();
   await expect(page.getByTestId("student-lobby-status")).toBeVisible();
   expect((await request.post(`/api/sessions/${classroom.code}/start`, { headers })).ok()).toBe(true);
-  await expect(page.getByText("Round live", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Answer A: This one", exact: true }).click();
+  await expect(page.locator(".hud-currency strong")).toHaveText(/^[$][45]00$/);
+  await expect(page.locator('.strike-hud[data-phase="live"]')).toBeVisible({timeout:20000});
   await expect(page.locator(".game-menu-overlay")).toBeHidden();
   const canvas = page.locator(".arena-canvas canvas");
   await expect(canvas).toBeVisible();
@@ -276,8 +278,7 @@ test("student customizes, reloads, and receives match start over Socket.IO", asy
   const matchStartedMs = performance.now() - browserStartedAt;
 
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.getByRole("button", { name: "Questions", exact: true }).click();
-  await expect(page.getByText("Choose an answer", { exact: true })).toBeVisible();
+  await expect(page.getByText("Answer to earn", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Answer A: This one", exact: true }).click();
   await expect(page.locator(".question-feedback-result")).toContainText("CORRECT");
   const feedbackScreenshotPath = testInfo.outputPath("answer-feedback-1920.png");
@@ -287,7 +288,10 @@ test("student customizes, reloads, and receives match start over Socket.IO", asy
     contentType: "image/png"
   });
 
-  await expect(page.getByText("Choose an answer", { exact: true })).toBeVisible();
+  await expect(page.locator(".hud-currency strong")).toHaveText(/^[$][45]00$/);
+  await expect(page.locator(".strike-quiz")).toBeHidden();
+  await page.getByRole("button", { name: "Questions", exact: true }).click();
+  await expect(page.getByText("Answer to earn", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.getByRole("button", { name: "Answer B: Not this one", exact: true }).click();
   const incorrectFeedback = page.locator(".question-feedback-result.is-incorrect");
@@ -417,8 +421,7 @@ test("teacher pause survives a student reconnect and live learning pulse updates
   });
   expect(start.status()).toBe(200);
   await expect(page.getByRole("timer")).toBeVisible();
-  await page.getByRole("button", { name: "Questions", exact: true }).click();
-  await expect(page.getByText("Choose an answer", { exact: true })).toBeVisible();
+  await expect(page.getByText("Answer to earn", { exact: true })).toBeVisible();
 
   const teacherContext = await browser.newContext();
   await teacherContext.addInitScript((token) => {
@@ -451,8 +454,8 @@ test("teacher pause survives a student reconnect and live learning pulse updates
   await expect(teacherPage.getByRole("button", { name: "Pause Game", exact: true })).toBeVisible();
   await expect(page.getByTestId("teacher-pause-overlay")).toBeHidden();
 
-  await page.getByRole("button", { name: "Questions", exact: true }).click();
-  await expect(page.getByText("Choose an answer", { exact: true })).toBeVisible();
+  if (!await page.locator(".strike-quiz").isVisible()) await page.getByRole("button", { name: "Questions", exact: true }).click();
+  await expect(page.getByText("Answer to earn", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Answer A: This one", exact: true }).click();
   await expect(page.locator(".question-feedback-result")).toContainText("CORRECT");
   const learningPulse = teacherPage.getByTestId("learning-pulse");

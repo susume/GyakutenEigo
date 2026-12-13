@@ -667,7 +667,7 @@ function QuizStrikeLanding({ teacher, slug, onNavigate, onTeacherLogin }: { teac
   const hydrated = useHydrated();
   return <>
     {!slug && <section className="quiz-classroom-entry" aria-labelledby="quiz-classroom-title">
-      <div><span className="auth-kicker">{t("QuizStrike · Classroom games")}</span><h2 id="quiz-classroom-title">{t("Ready to play with your class?")}</h2><p>{t("QuizStrike is a live multiplayer quiz game for classrooms. Teachers choose a Study Set and host a match. Students join with a code and answer questions as a team.")}</p></div>
+      <div><span className="auth-kicker">{t("QuizStrike · Classroom games")}</span><h2 id="quiz-classroom-title">{t("Ready to play with your class?")}</h2><p>{t("Play QuizStrike in a live 3D arena. Answer questions, buy gear and tag rivals to win the round.")}</p></div>
       <div className="quiz-classroom-actions">
         <button className="primary" type="button" disabled={!hydrated} onClick={() => onNavigate("/quiz-strike/teacher/library", "teacher")}><GraduationCap size={18} aria-hidden="true" />{t("Host a classroom game")}</button>
         <button type="button" disabled={!hydrated} onClick={() => onNavigate("/join")}><DoorOpen size={18} aria-hidden="true" />{t("Join with a code")}</button>

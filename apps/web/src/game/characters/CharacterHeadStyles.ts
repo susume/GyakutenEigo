@@ -31,6 +31,9 @@ for (let i = 0; i < facePositions.count; i++) {
 faceGeometry.computeVertexNormals();
 
 const neutral = {
+  whale: characterArtMaterial("#368fee", .48, .02),
+  whaleBelly: characterArtMaterial("#bdffff", .55, .02),
+  crown: characterArtMaterial("#ffb52e", .36, .14),
   fox: characterArtMaterial("#df7446", 0.66, 0.02),
   foxCream: characterArtMaterial("#ffe0b5", 0.70, 0.02),
   pandaWhite: characterArtMaterial("#f4f0e8", 0.69, 0.02),
@@ -200,6 +203,28 @@ const createGirl = (materials: CharacterMaterials) => {
   });
   add(group,roundedBox,neutral.hairClip,[0.29,0.24,-0.17],[0.11,0.035,0.035],[0.1,0,0.45]);
   add(group,sphere,neutral.hairClip,[0.288,0.28,-0.17],[0.065,0.065,0.022]);
+  return group;
+};
+
+const createWhale = () => {
+  const group = new THREE.Group();
+  add(group,sphere,neutral.whale,[0,.015,0],[.75,.67,.74]);
+  add(group,sphere,neutral.whaleBelly,[0,-.128,-.045],[.69,.416,.7]);
+  for (const s of [-1,1]) {
+    add(group,sphere,neutral.whale,[s*.335,-.088,.02],[.244,.101,.15],[0,s*.23,-s*.68]);
+    add(group,sphere,neutral.dark,[s*.155,.014,-.332],[.095,.133,.06]);
+    add(group,sphere,neutral.eyeWhite,[s*.155-.012,.041,-.36],[.032,.04,.015]);
+    add(group,sphere,neutral.blush,[s*.224,-.043,-.285],[.1,.048,.034],[0,-s*.57,0]);
+    for (let i=0;i<3;i++) add(group,sphere,neutral.whaleBelly,[s*(.299+i*.022),.134,.136-i*.085],[.056,.04,.055]);
+  }
+  stroke(group,[[-.07,-.073,-.381],[0,-.103,-.393],[.07,-.073,-.381]],neutral.dark,.009);
+  add(group,cylinder,neutral.crown,[0,.336,-.01],[.28,.089,.28]);
+  for (const s of [-1,0,1]) {
+    const height=s===0?.16:.12;
+    add(group,cone,neutral.crown,[s*.104,.36+height/2,-.018],[.127,height,.122],[0,0,-s*.17]);
+    add(group,sphere,neutral.crown,[s*.114,.36+height,-.018],[.055,.055,.055]);
+  }
+  add(group,sphere,neutral.rabbitInner,[0,.34,-.149],[.065,.066,.034]);
   return group;
 };
 
@@ -398,6 +423,7 @@ const createZombie = (materials: CharacterMaterials) => {
 export const HEAD_STYLE_REGISTRY: Record<PlayerHeadStyleId, HeadStyleDefinition> = {
   boy_short_hair: { id: "boy_short_hair", position: [0, -0.005, 0], rotation: [0, 0, 0], scale: [0.98, 0.98, 0.98], create: createBoy },
   girl_mid_hair: { id: "girl_mid_hair", position: [0, -0.01, 0.015], rotation: [0, 0, 0], scale: [0.94, 0.94, 0.94], create: createGirl },
+  sky_whale: { id: "sky_whale", position: [0, 0, 0], rotation: [0, 0, 0], scale: [.92,.92,.92], create: createWhale },
   fox: { id: "fox", position: [0, -0.005, 0.005], rotation: [0, 0, 0], scale: [0.98, 0.98, 0.98], create: createFox },
   panda: { id: "panda", position: [0, -0.015, 0.005], rotation: [0, 0, 0], scale: [0.96, 0.96, 0.96], create: createPanda },
   bear: { id: "bear", position: [0, -0.02, 0.005], rotation: [0, 0, 0], scale: [0.96, 0.96, 0.96], create: createBear },

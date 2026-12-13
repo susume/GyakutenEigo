@@ -55,6 +55,7 @@ const HEAD_STYLE_ICONS: Record<PlayerHeadStyleId, LucideIcon> = {
   panda: Circle,
   bear: Shield,
   rabbit: Rabbit,
+  sky_whale: Waves,
   great_white: Waves,
   robot: Bot,
   samurai: Sword,

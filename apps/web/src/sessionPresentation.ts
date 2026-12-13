@@ -1,4 +1,4 @@
-import { resolveAthleticsStandings, type GameSession, type PlayerSession } from "@quizstrike/shared";
+import { strikeTotals, resolveAthleticsStandings, type GameSession, type PlayerSession } from "@quizstrike/shared";
 
 export const getZombieCounts = (players: PlayerSession[]) => ({
   humans: players.filter((player) => player.role !== "zombie").length,
@@ -21,7 +21,7 @@ export const getModeScoreSummary = (session: GameSession) => {
     const { humans, zombies } = getZombieCounts(session.players);
     return `Humans ${humans} – Zombies ${zombies}`;
   }
-  const totals = getTeamTotals(session.players);
+  const totals = session.settings.gameMode === "classic" ? strikeTotals(session.players) : getTeamTotals(session.players);
   return `Blue ${totals.blue} – Red ${totals.red}`;
 };
 
@@ -41,6 +41,11 @@ export const getSessionResultText = (session: GameSession) => {
     return getZombieCounts(session.players).humans > 0
       ? "Humans survived until time expired."
       : "Zombies converted everyone.";
+  }
+  if (session.settings.gameMode === "classic" && session.roundWins) {
+    const {blue, red} = session.roundWins;
+    const result = blue === red ? "Match tied" : blue > red ? "Blue wins" : "Red wins";
+    return `${result} · Blue ${blue} – Red ${red} rounds`;
   }
   const totals = getTeamTotals(session.players);
   return totals.blue === totals.red

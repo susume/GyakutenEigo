@@ -9,6 +9,7 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   calculateClassAccuracy,
   canStartRound,
+  strikeTotals,
   DEFAULT_SESSION_SETTINGS,
   ATHLETICS_DEFAULT_TIME_LIMIT_SECONDS,
   ATHLETICS_MAX_ENERGY,
@@ -39,7 +40,7 @@ import { ApiError, authApi, fetchDecalAsset, getTeacherToken, teacherApi } from 
 import { createMultiplayerSocket } from "../../multiplayer/connection";
 import { buildStudentJoinUrl } from "../../../navigation";
 import GyakutenEigoBrand from "../../../ui/GyakutenEigoBrand";
-import { getModeScoreSummary, getZombieCounts } from "../../../sessionPresentation";
+import { getModeScoreSummary, getSessionResultText, getZombieCounts } from "../../../sessionPresentation";
 import { StatusMessages } from "../../../ui/StatusMessages";
 import TeacherDecalGallery from "../../../ui/TeacherDecalGallery";
 import { ARENA_MAPS, getArenaMap } from "../../../game/arenaMapCatalog";
@@ -902,7 +903,7 @@ function SessionManager({
   };
 
   const topLearner = selectedSession ? getTopLearner(selectedSession.players, selectedSession.settings.gameMode) : undefined;
-  const teamTotals = selectedSession ? getTeamTotals(selectedSession.players) : { blue: 0, red: 0 };
+  const teamTotals = selectedSession ? selectedSession.settings.gameMode === "classic" ? strikeTotals(selectedSession.players) : getTeamTotals(selectedSession.players) : { blue: 0, red: 0 };
   const zombieCounts = selectedSession ? getZombieCounts(selectedSession.players) : { humans: 0, zombies: 0 };
   const activePlayers = selectedSession?.players.filter((player) => player.connectionState !== "disconnected" && player.isAlive).length ?? 0;
   const learnerPlayers = selectedSession?.players.filter((player) => !player.isBot) ?? [];
@@ -1152,8 +1153,8 @@ function SessionManager({
               <div className="setup-panel-heading"><h3 id="mode-title">{t("Choose the game")}</h3><span>{t("Pick a mode to continue")}</span></div>
                 <div className="mode-choice-grid" aria-label={t("Game modes")}>
                   {([
-                    { id: "zombie", title: "Zombie Survival", icon: <img src="/assets/zombie/zombie-head.png" alt="" /> },
                     { id: "classic", title: "Team Tag", icon: <img src="/assets/mode-icons/tag.png" alt="" /> },
+                    { id: "zombie", title: "Zombie Survival", icon: <img src="/assets/zombie/zombie-head.png" alt="" /> },
                     { id: "flag", title: "Capture the Flag", icon: <img src="/assets/mode-icons/flag.png" alt="" /> },
                     { id: "athletics", title: "Athletics Race", icon: <Footprints className="mode-choice-icon-athletics" size={22} aria-hidden="true" /> }
                   ] as const).map((mode) => {
@@ -1192,6 +1193,7 @@ function SessionManager({
                     );
                   })}
                 </div>
+                {settings.gameMode === "classic" && <p>QuizStrike · Team Tag. Correct answers earn cash for gear and 1 team point. Freezing a rival earns 5 points. Most points wins each round.</p>}
                 {settings.gameMode === "athletics" && (
                   <div className="athletics-mode-picker" aria-label={t("Athletics modes")}>
                     <div className="athletics-mode-picker-heading">
@@ -1407,7 +1409,7 @@ function SessionManager({
             <dl>
               <div><dt>{t("Final learners")}</dt><dd>{learnerPlayers.length}</dd></div>
               <div><dt>{t("Test bots")}</dt><dd>{botPlayers.length}</dd></div>
-              <div><dt>{t("Final outcome")}</dt><dd>{t(getModeScoreSummary(selectedSession))}</dd></div>
+              <div><dt>{t("Final outcome")}</dt><dd>{t(selectedSession.settings.gameMode === "classic" ? getSessionResultText(selectedSession) : getModeScoreSummary(selectedSession))}</dd></div>
               <div><dt>{t("Top learner")}</dt><dd>{topLearner?.nickname ?? t("No answers recorded")}</dd></div>
             </dl>
             {selectedSession.settings.gameMode === "athletics" && (

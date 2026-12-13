@@ -1,3 +1,5 @@
+import { strikeTotals } from "@quizstrike/shared";
+import "./strike.css";
 import { useZeusDaruma } from "../../../game/useZeusDaruma";
 import { ZeusStrikeFeedback } from "../../../game/ZeusStrikeFeedback";
 import { ZeusLightSignal } from "../../../game/ZeusLightSignal";
@@ -511,6 +513,7 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
   const sessionStatus = session?.status;
   const sessionDeadPlayersCanPractice = session?.settings.deadPlayersCanPractice;
   const sessionGameMode = session?.settings.gameMode;
+  const strike = sessionGameMode === "classic";
   const playerId = player?.id;
   const playerIsAlive = player?.isAlive;
   const athleticsRecoveryActive = athleticsRace && player?.athletics?.recoveryActive === true;
@@ -607,7 +610,7 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
         storeCosmeticProgressToken(data.cosmeticProgressToken);
         setPlayerToken(stored.playerToken);
         setQuestion(data.question ?? null);
-        setFeedback("You’re back in the game.");
+        if (data.session.settings.gameMode !== "classic") setFeedback("You’re back in the game.");
         const rememberedAppearance = consumeStoredAppearanceForSession(data.session.sessionCode, data.player.id)
           && data.session.settings.characterCustomization.persistAcrossSessions
           ? readStoredAppearance()
@@ -1599,8 +1602,8 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     if (roundPreparation && playerIsAlive) {
       gameAudio.play("menu_toggle");
-      setBuyOpen(true);
-      setQuizOpen(false);
+      setBuyOpen(!strike);
+      setQuizOpen(strike);
       setScoreboardOpen(false);
       setSettingsOpen(false);
     } else if (zombieSelection && playerIsAlive) {
@@ -1614,7 +1617,7 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
       if (previousPreparationRef.current === "zombie") setQuizOpen(false);
     }
     previousPreparationRef.current = roundPreparation ? "equipment" : zombieSelection ? "zombie" : null;
-  }, [roundPreparation, zombieSelection, session?.roundTransition?.startsAt, playerId, playerIsAlive, setBuyOpen, setQuizOpen, setScoreboardOpen, setSettingsOpen]);
+  }, [strike, roundPreparation, zombieSelection, session?.roundTransition?.startsAt, playerId, playerIsAlive, setBuyOpen, setQuizOpen, setScoreboardOpen, setSettingsOpen]);
 
   const panelsOpen = quizOpen || buyOpen || scoreboardOpen || settingsOpen;
   const gameplayInputPaused = quizOpen || buyOpen || settingsOpen || isSocketReconnecting || teacherPaused;
@@ -2045,7 +2048,7 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
         answerSubmissionLockRef.current = false;
         setAnswerFeedback(null);
         setQuestion(payload.result.nextQuestion ?? null);
-        if (payload.result.respawned) setQuizOpen(false);
+        if (payload.result.respawned || (strike && payload.result.isCorrect && payload.result.player.isAlive)) setQuizOpen(false);
       }, getAnswerFeedbackDurationMs({
         isCorrect: payload.result.isCorrect,
         selectedText: answeredQuestion[`choice${choice}`],
@@ -2477,6 +2480,7 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
     roundActive ? "round-countdown-active" : "",
     roundActive && (athleticsRace ? athleticsRemainingSeconds : remainingSeconds) <= 30 ? "round-countdown-low" : ""
   ].filter(Boolean).join(" ");
+  const totals = strikeTotals(session.players);
   const objectiveText = session.settings.gameMode === "flag"
     ? flagStatusText(session)
     : session.settings.gameMode === "zombie"
@@ -2586,6 +2590,7 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
   return (
     <section className={[
       "game-layout",
+      strike ? "strike-layout" : "",
       isCompactViewport ? "compact-game-layout" : "",
       athleticsRace ? "athletics-game-layout" : "",
       gamePreferences.highContrastHud ? "high-contrast-hud" : "",
@@ -2645,6 +2650,15 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
         <RewardVfxOverlay cue={rewardVfx} onComplete={() => setRewardVfx(null)} />
         {teacherPaused && <TeacherPauseOverlay />}
         {session.status !== "waiting" && (<>
+        {strike && !roundEnded && (
+          <div className="strike-hud" data-phase={roundActive ? "live" : "waiting"}>
+            <div className="strike-score" aria-label="Team points">
+              <span className="strike-red">{player.team==="red"?"YOU · ":""}RED <b>{totals.red}</b></span>
+              <div role="timer"><small>{roundPreparation?"GET READY":`ROUND ${session.currentRound}/${session.settings.roundCount}`}</small>{roundTimeLabel}</div>
+              <span className="strike-blue"><b>{totals.blue}</b> BLUE{player.team==="blue"?" · YOU":""}</span>
+            </div>
+          </div>
+        )}
         <div className={roundCountdownClassName} role="timer" aria-label={t("Round time remaining {value0}", { value0: roundTimeLabel })}>
           <Timer size={18} aria-hidden="true" />
           <span>{athleticsRace ? (athleticsStartRemainingSeconds > 0 ? t("Get set") : t("Race time")) : roundPreparation ? t("Get ready") : zombieSelection ? t("Choose Zombies") : t("Time left")}</span>
@@ -2833,7 +2847,7 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
         )}
         {rewardPulse && <div className="reward-toast" onAnimationEnd={() => setRewardPulse("")}>{rewardPulse}</div>}
         {panelsOpen && (
-          <div className={`game-menu-overlay${athleticsRace ? " athletics-menu" : ""}`} role="dialog" aria-modal="false" aria-label={t("Arena menu")}>
+          <div className={`game-menu-overlay${strike && quizOpen ? " strike-quiz" : ""}${athleticsRace ? " athletics-menu" : ""}`} role="dialog" aria-modal="false" aria-label={t("Arena menu")}>
             <div className="game-menu-bar">
               <strong>{menuTitle}</strong>
               <button type="button" onClick={() => { gameAudio.play("menu_toggle"); setQuizOpen(false); setBuyOpen(false); setScoreboardOpen(false); setSettingsOpen(false); }}>{t("Back to the game")}</button>
@@ -2943,6 +2957,7 @@ export default function StudentExperience({ onExit }: { onExit: () => void }) {
                   </div>
                   <span className="student-match-result">{sessionResult}</span>
                 </div>
+                {strike && <p className="strike-result">Your match · {player.score} points · {player.tags ?? 0} freezes</p>}
                 <p className="student-learning-report-intro">{t("Here is what your answers say about what to practise next.")}</p>
                 {athleticsRace && (
                   <section className="athletics-result-card" aria-label={t("Your race result")}>

@@ -1,3 +1,4 @@
+import { addSkyFestival } from "./skyFestival";
 import { getZeusLight, isZeusStopEnforced } from "@quizstrike/shared";
 import { sanitizeAthleticsBattleEnergyCost, type AthleticsBattleAction } from "@quizstrike/shared";
 import { AthleticsBattleInput, getAthleticsBattlePointerSource } from "./AthleticsBattleInput";
@@ -702,6 +703,7 @@ export default function ArenaPreview({
       seededRandom,
       scaleArenaValue
     });
+    const festival = isDesertCitadel && isFps ? addSkyFestival(scene,isZombieMode) : undefined;
     const assetMountAbortController = new AbortController();
     const ironJunctionAssetsPromise = !isAthleticsMode && isIronJunction
       ? mountIronJunctionImportedAssets({ scene, detail: qualityConfig.detail, isFps, signal: assetMountAbortController.signal })
@@ -1515,6 +1517,7 @@ export default function ArenaPreview({
           playerPosition.z += platformCarry.z;
         }
         desertCitadelVfx?.update(elapsed);
+        festival?.(elapsed);
         templeRunoffArt?.update(elapsed);
         if (currentTime - performanceWindowAt >= 1000) {
           const profile = performanceCapture.snapshot(currentTime);

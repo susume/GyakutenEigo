@@ -30,7 +30,7 @@ const scaleCylinder = <T extends { x: number; z: number; radius: number }>(item:
 export const DESERT_CITADEL: ArenaMapDefinition = {
   title: "Desert Citadel",
   id: "desert_citadel",
-  description: "A siege-broken desert fortress fought across the Shaded Souk, raised Royal Causeway, Dry Cistern, and the exposed Crown Rampart.",
+  description: "Follow festival lanterns through the Shaded Souk and race up the Royal Causeway beneath a flying whale.",
   footprint: { width: scaleArenaValue(520), depth: scaleArenaValue(400) },
   districts: [
     "West Assembly Bastion — Blue spawn",
@@ -50,7 +50,7 @@ export const DESERT_CITADEL: ArenaMapDefinition = {
   palette: {
     sky: "#8fc9df",
     fog: "#d8bd86",
-    floor: "#d7ad68",
+    floor: "#ffdfaa",
     floorTexture: "sand",
     accent: "#2ca6af"
   }

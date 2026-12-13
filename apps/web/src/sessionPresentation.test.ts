@@ -62,3 +62,13 @@ test("Zeus results describe the summit while classic race results keep the finis
   session.players = [player({ athletics })];
   assert.equal(getSessionResultText(session), "Learner crossed the finish line first.");
 });
+
+test("Team Tag uses this round's points and reports the winner by rounds won", () => {
+  const session = zombieSession({
+    settings: { ...DEFAULT_SESSION_SETTINGS, gameMode: "classic" },
+    players: [player({ team: "red", score: 100, roundPoints: 2 }), player({ team: "blue", score: 40, roundPoints: 5 })],
+    roundWins: { blue: 2, red: 1 }
+  });
+  assert.equal(getModeScoreSummary(session), "Blue 5 – Red 2");
+  assert.equal(getSessionResultText(session), "Blue wins · Blue 2 – Red 1 rounds");
+});

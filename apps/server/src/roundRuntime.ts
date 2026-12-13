@@ -1,3 +1,4 @@
+import { strikeTotals } from "@quizstrike/shared";
 import type {
   GameAnnouncement,
   GameEvent,
@@ -16,7 +17,6 @@ import {
   isZombieSelectionPhase,
   randomizeBalancedTeams,
   resolveFlagCountdown,
-  resolveTeamRoundWinner,
   selectInitialZombies
 } from "@quizstrike/shared";
 import { isTeacherPaused } from "@quizstrike/shared";
@@ -179,6 +179,7 @@ const resetRoundPlayer = (session: GameSession, player: PlayerSession, index: nu
     isAlive: true,
     crouching: false,
     jumping: false,
+    roundPoints: 0,
     freezeStreak: 0,
     respawnCorrectAnswers: 0
   };
@@ -247,7 +248,9 @@ const startRoundState = (session: GameSession, preserveStats = true) => {
 
 const openRoundPreparation = (session: GameSession, preserveStats = true) => {
   prepareRoundState(session, preserveStats);
-  const startsAt = new Date(Date.now() + roundPreparationMs).toISOString();
+  const classic = session.settings.gameMode === "classic";
+  const duration = classic ? Math.min(10000, roundPreparationMs) : roundPreparationMs;
+  const startsAt = new Date(Date.now() + duration).toISOString();
   session.status = "paused";
   session.startedAt = undefined;
   session.endsAt = undefined;
@@ -255,10 +258,10 @@ const openRoundPreparation = (session: GameSession, preserveStats = true) => {
   session.announcement = {
     ...makeAnnouncement(
       "preparation",
-      "Preparation Time",
-      "Buy gear with B, or answer questions with Q to earn more money.",
-      `Round ${session.currentRound} begins in 35 seconds.`,
-      roundPreparationMs
+      classic ? "Power up!" : "Preparation Time",
+      "Answer questions with Q to earn money. Open gear with B to spend it.",
+      `Round ${session.currentRound} begins in ${Math.ceil(duration / 1000)} seconds.`,
+      duration
     ),
     expiresAt: startsAt
   };
@@ -286,6 +289,11 @@ const openZombieSelectionPhase = (session: GameSession, preserveStats = true) =>
 
 const finishRound = (session: GameSession, winner: Team | undefined, reason: string) => {
   if (session.status !== "active" || isTeacherPaused(session)) return;
+  if (session.settings.gameMode === "classic") {
+    const {red, blue} = strikeTotals(session.players);
+    winner = red === blue ? undefined : red > blue ? "red" : "blue";
+    reason = `Team points: Red ${red}, Blue ${blue}`;
+  }
   const conclusion = planRoundConclusion({
     currentRound: session.currentRound,
     roundCount: session.settings.roundCount,
@@ -360,7 +368,7 @@ const startPendingRound = (session: GameSession) => {
       ? "Red carries and protects the flag. Blue defends and captures."
       : session.settings.gameMode === "zombie"
         ? "Red Zombies hunt. Blue Humans use their stored energy to move and survive."
-        : "Most tags wins. Respawns, then quiz earnings break ties.",
+        : "Correct answers earn cash and 1 team point. Freeze a rival for 5 points.",
     undefined,
     roundStartAnnouncementMs
   );
@@ -437,14 +445,7 @@ const advanceRounds = () => {
       } else if (session.settings.gameMode === "zombie") {
         finishZombieSession(session, "Humans survived until time expired.");
       } else {
-        const winner = resolveTeamRoundWinner(session.players);
-        finishRound(
-          session,
-          winner,
-          winner
-            ? "More tags, respawns, or quiz earnings when time expired"
-            : "Teams tied on tags, respawns, and quiz earnings when time expired"
-        );
+        finishRound(session, undefined, "Time expired");
       }
     }
   }

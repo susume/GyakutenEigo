@@ -18,7 +18,7 @@ test("the complete wardrobe saves and keeps one preview canvas while switching s
   await join(page, classroom.code);
   const canvas = await page.locator(".character-preview canvas").elementHandle();
   expect(canvas).toBeTruthy();
-  const counts = [10, 10, 6, 4];
+  const counts = [11, 10, 6, 4];
   for (const [index, category] of ["Head", "Back", "Footwear", "Victory pose"].entries()) {
     await page.getByRole("tab", { name: category, exact: true }).click();
     await expect(page.locator(".wardrobe-item-grid > button")).toHaveCount(counts[index]);

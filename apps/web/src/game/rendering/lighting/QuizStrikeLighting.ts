@@ -30,6 +30,17 @@ export const getQuizStrikeLightingConfig = ({
 }: LightingContext): QuizStrikeLightingConfig => {
   const isAthletics = mapId === "athletics_park";
   const shadowQuality = quality === "high" && !isFps ? "high" : quality === "balanced" && !isFps ? "soft" : "off";
+  if (mapId === "desert_citadel" && !isZombieMode) {
+    return {
+      background:"#80cfff",
+      fog:{color:"#ffddbb",near:isFps?90:340,far:isFps?380:700},
+      ambient:{sky:"#fff6ff",ground:"#ecac9c",intensity:1.65},
+      sun:{color:"#fff3d6",intensity:2.05,direction:[86,130,-105]},
+      fill:{color:"#c2e5ff",intensity:1.05,direction:[-100,60,130]},
+      shadowQuality,
+      shadowBounds:{left:-190,right:190,top:175,bottom:-175,near:1,far:500}
+    };
+  }
   if (mapId === "lunar_relay") {
     return {
       background: "#0b1326",

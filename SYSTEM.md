@@ -130,7 +130,10 @@ creates `404.html` and direct route entry points during deployment.
 
 The shared contract currently defines four top-level `GameMode` values:
 
-- `classic`: team tag/arena rounds;
+- `classic`: QuizStrike Team Tag, the teacher setup default (three 90-second
+  rounds). A correct answer during play earns cash for gear and one team point.
+  Freezes earn five points. Round points reset between rounds. The most round wins takes
+  the match. Teachers can still change the duration and number of rounds.
 - `flag`: Red carries and plants an objective while Blue defends/captures;
 - `zombie`: human/zombie roles, conversion, energy, and zombie combat;
 - `athletics`: a server-authoritative parkour race on the Athletics course.
@@ -140,7 +143,9 @@ Runners, and Chaos Climb. They use the same answer history and server-owned
 course progress while adding variant-specific roles, energy, abilities,
 hazards, or Zeus attacks. Standard arena maps remain Desert Citadel, Iron
 Junction, and Temple Runoff; Athletics uses the authored Stadium Loop course
-and the `athletics_park` session map identifier.
+and the `athletics_park` session map identifier. Desert Citadel adds Sky
+Festival scenery in the player view without altering collision geometry or
+spawn points. The Sky Whale head is available at level one on every map.
 
 ## 5. Server responsibilities
 

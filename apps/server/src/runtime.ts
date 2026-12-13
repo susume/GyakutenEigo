@@ -3052,6 +3052,9 @@ const answerQuestion = (
           preferredIndex: session.players.filter(candidate => candidate.team === player.team).findIndex(candidate => candidate.id === player.id)
         });
   Object.assign(player, respawn.player);
+  if (session.settings.gameMode === "classic" && isCorrect) {
+    player.roundPoints = (player.roundPoints ?? 0) + reward.scoreDelta;
+  }
   let recoveryNextQuestion: PublicQuestion | undefined;
   if (respawn.respawned) {
     player.respawns = (player.respawns ?? 0) + 1;
@@ -3234,7 +3237,9 @@ const answerQuestion = (
           ? "Correct practice answer. You will return when the next round begins."
         : `Correct practice answer. Respawn progress ${respawn.progress}/${respawn.required}.`
     : "Incorrect. Try another question.";
-  const rewardLabel = isCorrect
+  const rewardLabel = session.settings.gameMode === "classic" && isCorrect && player.isAlive
+    ? respawn.respawned ? "Back in play!" : "+1 team point"
+    : isCorrect
     ? athleticsRecoveryActive
       ? respawn.respawned
         ? `Recovery Questions ${respawn.required} / ${respawn.required} — Back to the course!`

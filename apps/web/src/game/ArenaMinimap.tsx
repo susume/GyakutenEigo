@@ -112,7 +112,7 @@ export const ArenaMinimap = ({
           height={toMiniMapH(teamBaseZones.red.maxZ - teamBaseZones.red.minZ)}
           className="minimap-red-base"
         />
-        {captureZones.map((zone) => {
+        {session?.settings.gameMode !== "classic" && captureZones.map((zone) => {
           const groundY = captureGroundY(zone);
           return (
             <g key={zone.id} opacity={objectiveOpacity(groundY)}>
@@ -122,7 +122,7 @@ export const ArenaMinimap = ({
           );
         })}
 
-        {searchRetrieveItems.map((item) => {
+        {session?.settings.gameMode !== "classic" && searchRetrieveItems.map((item) => {
           const groundY = itemGroundY(item);
           return (
             <g key={item.id} opacity={objectiveOpacity(groundY)}>
@@ -132,7 +132,7 @@ export const ArenaMinimap = ({
           );
         })}
 
-        {(["blue", "red"] as const).map((team) => {
+        {session?.settings.gameMode !== "classic" && (["blue", "red"] as const).map((team) => {
           const zone = searchRetrieveDeliveryZones[team];
           const groundY = deliveryGroundY(zone);
           return (

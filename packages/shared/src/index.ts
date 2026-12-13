@@ -281,7 +281,8 @@ export const HEAD_STYLE_IDS = [
   "great_white",
   "robot",
   "samurai",
-  "ninja"
+  "ninja",
+  "sky_whale"
 ] as const;
 export const BACK_ACCESSORY_IDS = [
   "none",
@@ -346,6 +347,7 @@ export interface FootwearCatalogItem {
 export const HEAD_STYLE_CATALOG = [
   { id: "boy_short_hair", name: "Short Hair", description: "A classic starting style", unlockLevel: 1 },
   { id: "girl_mid_hair", name: "Mid-Length Hair", description: "A classic starting style", unlockLevel: 1 },
+  { id: "sky_whale", name: "Sky Whale", description: "The little crowned whale of the Sky Festival", unlockLevel: 1 },
   { id: "fox", name: "Fox", description: "Bright, quick and confident", unlockLevel: 1 },
   { id: "panda", name: "Panda", description: "Calm mascot energy", unlockLevel: 1 },
   { id: "bear", name: "Bear", description: "Bold and dependable", unlockLevel: 1 },
@@ -670,6 +672,7 @@ export interface PlayerSession {
   tags?: number;
   /** Opponents frozen during the current round. */
   roundTags?: number;
+  roundPoints?: number;
   respawns?: number;
   /** Practice or bot respawns completed during the current round. */
   roundRespawns?: number;
@@ -1087,7 +1090,7 @@ export const resolveAnswerReward = ({
     return {
       moneyAwarded,
       nextMoney: Math.min(16000, player.money + moneyAwarded),
-      scoreDelta: 10 + (fastBonus ? 2 : 0),
+      scoreDelta: settings.gameMode === "classic" ? 1 : 10 + (fastBonus ? 2 : 0),
       correctDelta: 1,
       wrongDelta: 0
     };
@@ -1338,6 +1341,12 @@ export const getRoundRemainingSeconds = (
     Math.max(0, Math.ceil((end - nowMs) / 1000))
   );
 };
+
+export function strikeTotals(players: Pick<PlayerSession, "team" | "roundPoints">[]) {
+  const totals = { red: 0, blue: 0 };
+  for (const player of players) totals[player.team] += player.roundPoints ?? 0;
+  return totals;
+}
 
 export const resolveTeamRoundWinner = (
   players: Array<Pick<

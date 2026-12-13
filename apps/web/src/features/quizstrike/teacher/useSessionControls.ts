@@ -10,14 +10,14 @@ type SessionNumberField = "maxPlayers" | "roundCount" | "flagHoldSeconds" | "ini
 /** Keeps live-session control state together while SessionManager remains the layout/composition layer. */
 export function useSessionControls({ initialQuizSetId, firstQuizSetId }: { initialQuizSetId?: string; firstQuizSetId?: string }) {
   const [quizSetId, setQuizSetId] = useState(initialQuizSetId || firstQuizSetId || "");
-  const [settings, setSettings] = useState<SessionSettings>(DEFAULT_SESSION_SETTINGS);
+  const [settings, setSettings] = useState<SessionSettings>({ ...DEFAULT_SESSION_SETTINGS, gameMode: "classic", roundCount: 3, roundDurationSeconds: 90 });
   const [settingInputs, setSettingInputs] = useState<Record<SessionNumberField, string>>(() => {
     const fields: SessionNumberField[] = [
       "maxPlayers", "roundCount", "flagHoldSeconds", "initialZombieCount", "startingMoney",
       "correctAnswerReward", "startingSnowballs", "snowballPackPrice", "snowballsPerPack",
       "wrongAnswerPenalty", "roundDurationSeconds", "athleticsCourseLaps", "athleticsBattleEnergyCost"
     ];
-    return fields.reduce((inputs, field) => ({ ...inputs, [field]: String(DEFAULT_SESSION_SETTINGS[field] ?? "") }), {} as Record<SessionNumberField, string>);
+    return fields.reduce((inputs, field) => ({ ...inputs, [field]: String(settings[field] ?? "") }), {} as Record<SessionNumberField, string>);
   });
   const [invalidSettings, setInvalidSettings] = useState<Partial<Record<SessionNumberField, boolean>>>({});
   const [isCreatingSession, setIsCreatingSession] = useState(false);

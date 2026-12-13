@@ -136,6 +136,9 @@ export class CombatService {
         if (session.settings.gameMode !== "flag") botRespawnAt.set(target.id, Date.now() + botRespawnMs);
       }
       attacker.money = Math.min(16000, attacker.money + tagResult.moneyAwarded);
+      if (session.settings.gameMode === "classic") {
+        attacker.roundPoints = (attacker.roundPoints ?? 0) + tagResult.scoreDelta;
+      }
       attacker.score += tagResult.scoreDelta;
       attacker.tags = (attacker.tags ?? 0) + 1;
       attacker.roundTags = (attacker.roundTags ?? 0) + 1;

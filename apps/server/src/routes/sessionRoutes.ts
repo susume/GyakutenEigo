@@ -1,3 +1,4 @@
+import { strikeTotals } from "@quizstrike/shared";
 import type { Application, Request, Response } from "express";
 import type { NormalizedLibrary } from "../persistence/normalizedLibrary.js";
 import type {
@@ -172,23 +173,6 @@ export const registerSessionRoutes = (app: Application, deps: SessionRouteDepend
         type: "start",
         message: "Athletics Race is ready. When GO appears, jump to the first glowing platform."
       });
-    } else {
-      deps.startRoundState(session, false);
-      session.announcement = deps.makeAnnouncement(
-        "round_start",
-        session.settings.gameMode === "zombie" ? "Zombie Mode has begun!" : `Round ${session.currentRound} has begun!`,
-        session.settings.gameMode === "zombie"
-          ? "Red Zombies shoot to convert. Blue Humans answer correctly for movement energy and survive without weapons."
-          : "Most tags wins. Respawns, then quiz earnings break ties.",
-        undefined,
-        deps.roundStartAnnouncementMs
-      );
-      deps.appendEvent(session, {
-        type: "start",
-        message: session.settings.gameMode === "zombie"
-          ? "Zombie Mode started. Only Red Zombies can shoot; Blue Humans answer questions for movement energy and survive without weapons."
-          : `Round started. Answer ${deps.respawnCorrectAnswersRequired} practice questions to respawn if frozen out.`
-      });
     }
     deps.broadcastSession(session);
     res.json({ session: deps.stampSession(session) });
@@ -244,6 +228,11 @@ export const registerSessionRoutes = (app: Application, deps: SessionRouteDepend
     if (session.settings.gameMode === "zombie") {
       deps.finishZombieSession(session, "The teacher ended Zombie Mode.");
     } else {
+      if (session.settings.gameMode === "classic" && session.status === "active") {
+        const { red, blue } = strikeTotals(session.players);
+        const wins = session.roundWins ?? { red: 0, blue: 0 };
+        session.roundWins = { red: wins.red + Number(red > blue), blue: wins.blue + Number(blue > red) };
+      }
       deps.finishSession(session, "Teacher ended the round. Report is ready.");
     }
     res.json({ report: deps.makeReport(session) });
@@ -341,7 +330,10 @@ export const registerSessionRoutes = (app: Application, deps: SessionRouteDepend
         gear: "starter_blaster",
         weapon: "starter_blaster",
         perks: [],
-        appearance: { ...deps.defaultPlayerAppearance } as PlayerAppearance,
+        appearance: {
+          ...deps.defaultPlayerAppearance,
+          headStyleId: (["sky_whale", "fox", "panda", "robot", "rabbit", "great_white"] as const)[botIndex % 6]
+        } as PlayerAppearance,
         joinedAt: deps.now()
       };
       session.players.push(bot);

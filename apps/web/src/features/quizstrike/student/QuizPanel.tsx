@@ -34,43 +34,8 @@ export default function QuizPanel({
   answerFeedback: QuizAnswerFeedback | null;
 }) {
   const { t } = useSiteTranslation();
-  const [audioError, setAudioError] = useState(false);
-  const [audioSource, setAudioSource] = useState<string | undefined>();
-  useEffect(() => setAudioError(false), [question?.id, question?.audioUrl]);
-
-  useEffect(() => {
-    const source = question?.audioUrl;
-    if (!source) {
-      setAudioSource(undefined);
-      return;
-    }
-    if (!source.startsWith("/api/")) {
-      setAudioSource(source);
-      return;
-    }
-    const controller = new AbortController();
-    let active = true;
-    let objectUrl: string | undefined;
-    setAudioSource(undefined);
-    void fetch(`${getApiUrl()}${source}`, {
-      headers: { "X-Player-Token": playerToken },
-      signal: controller.signal
-    }).then(async (response) => {
-      if (!response.ok) throw new Error("Question audio could not be loaded.");
-      objectUrl = URL.createObjectURL(await response.blob());
-      if (active) setAudioSource(objectUrl);
-      else URL.revokeObjectURL(objectUrl);
-    }).catch((error: unknown) => {
-      if (active && !(error instanceof DOMException && error.name === "AbortError")) setAudioError(true);
-    });
-    return () => {
-      active = false;
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [playerToken, question?.audioUrl, question?.id]);
-
   if (!question) return <div className="panel"><p>{t("Your next question will appear here.")}</p></div>;
+  const strike = session.settings.gameMode === "classic" && player.isAlive;
   const isAthletics = session.settings.gameMode === "athletics";
   const isAthleticsRecovery = isAthletics && player.athletics?.recoveryActive === true;
   const isHunter = isAthletics && player.athletics?.role === "hunter";
@@ -100,7 +65,7 @@ export default function QuizPanel({
            <span className="menu-eyebrow">{isAthleticsRecovery ? t("Fall recovery") : t("Live question")}</span>
            <h2>{isAthleticsRecovery ? t("Recovery question") : isHunter ? t("Refill foam ammo") : isAthletics ? t("Refuel movement") : t("Answer to earn")}</h2>
         </div>
-        <span className="question-reward">{reward}</span>
+        <span className="question-reward">{strike ? `${reward} · +1 team point` : reward}</span>
       </div>
       {isAthleticsRecovery && (
         <div className="athletics-recovery-progress">
@@ -113,14 +78,7 @@ export default function QuizPanel({
       <div className="question-prompt-card">
         <p className="question-text">{question.prompt}</p>
       </div>
-      {question.audioUrl && (
-        <div className="question-audio">
-          <Volume2 size={18} aria-hidden="true" />
-          <span>{t("Listen to the question")}</span>
-          {audioSource && <audio controls preload="metadata" src={audioSource} aria-label={t("Question audio")} onError={() => setAudioError(true)} />}
-          {audioError && <small role="status">{t("The audio couldn’t load. You can still answer below.")}</small>}
-        </div>
-      )}
+      {question.audioUrl && <QuestionAudio question={question} playerToken={playerToken} />}
       <div className="answer-grid">
         {choices.map((choice, index) => (
           <button
@@ -165,5 +123,53 @@ export default function QuizPanel({
         )}
       </section>
     </div>
+  );
+}
+
+export function QuestionAudio({question, playerToken}: {question: PublicQuestion; playerToken: string}) {
+  const { t } = useSiteTranslation();
+  const [audioError, setAudioError] = useState(false);
+  const [audioSource, setAudioSource] = useState<string | undefined>();
+  useEffect(() => setAudioError(false), [question?.id, question?.audioUrl]);
+
+  useEffect(() => {
+    const source = question?.audioUrl;
+    if (!source) {
+      setAudioSource(undefined);
+      return;
+    }
+    if (!source.startsWith("/api/")) {
+      setAudioSource(source);
+      return;
+    }
+    const controller = new AbortController();
+    let active = true;
+    let objectUrl: string | undefined;
+    setAudioSource(undefined);
+    void fetch(`${getApiUrl()}${source}`, {
+      headers: { "X-Player-Token": playerToken },
+      signal: controller.signal
+    }).then(async (response) => {
+      if (!response.ok) throw new Error("Question audio could not be loaded.");
+      objectUrl = URL.createObjectURL(await response.blob());
+      if (active) setAudioSource(objectUrl);
+      else URL.revokeObjectURL(objectUrl);
+    }).catch((error: unknown) => {
+      if (active && !(error instanceof DOMException && error.name === "AbortError")) setAudioError(true);
+    });
+    return () => {
+      active = false;
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [playerToken, question?.audioUrl, question?.id]);
+
+  return (
+        <div className="question-audio">
+          <Volume2 size={18} aria-hidden="true" />
+          <span>{t("Listen to the question")}</span>
+          {audioSource && <audio controls preload="metadata" src={audioSource} aria-label={t("Question audio")} onError={() => setAudioError(true)} />}
+          {audioError && <small role="status">{t("The audio couldn’t load. You can still answer below.")}</small>}
+        </div>
   );
 }
