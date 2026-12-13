@@ -48,3 +48,32 @@ test("speaking provider workload exposes queue-full and queue-timeout failures",
   blocker.release();
   await active;
 });
+
+test("a completed transcription gets a reply ahead of a recording backlog", async () => {
+  const workload = new SpeakingProviderWorkload({ maxConcurrent: 1 });
+  const gate = deferred();
+  const order: string[] = [];
+  const active = workload.run("transcription", () => gate.promise);
+  const waiting = ["a", "b", "c"].map(id => workload.run("transcription", async () => order.push(id)));
+  const reply = workload.run("conversation", async () => order.push("reply"));
+  gate.release();
+  await Promise.all([active, ...waiting, reply]);
+  assert.deepEqual(order, ["reply", "a", "b", "c"]);
+  assert.equal(workload.snapshot().peakActive, 1);
+  assert.equal(workload.snapshot().transcriptionQueueWaitMs, 25_000);
+  assert.equal(new SpeakingProviderWorkload({ maxQueueWaitMs: 500 }).snapshot().transcriptionQueueWaitMs, 500);
+});
+
+test("queued evaluations cannot block a free interactive slot", async () => {
+  const workload = new SpeakingProviderWorkload({ maxConcurrent: 2, maxEvaluationConcurrent: 1, maxQueue: 1 });
+  const gate = deferred();
+  const running = workload.run("evaluation", () => gate.promise);
+  const waiting = workload.run("evaluation", async () => "scored");
+  try {
+    assert.equal(await workload.run("conversation", async () => "reply"), "reply");
+    assert.equal(workload.snapshot().peakActive, 2);
+  } finally {
+    gate.release();
+    await Promise.all([running, waiting]);
+  }
+});

@@ -1,5 +1,5 @@
 import { useSiteTranslation } from "../../../ui/siteTranslation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   Monitor,
@@ -8,11 +8,8 @@ import {
   Mic,
   ClipboardCheck,
   ArrowRight,
-  Check,
   ChevronRight,
   CircleCheck,
-  Copy,
-  Edit3,
   LoaderCircle,
   MessageCircle,
   MoreHorizontal,
@@ -35,6 +32,7 @@ import {
   speakingCriterionMax,
   recommendedSpeakingSupportSettings,
   resolveSpeakingSupportSettings,
+  SPEAKING_LIMITS,
   SPEAKING_MODE_LABELS,
   SPEAKING_CATEGORIES,
   SPEAKING_COMMUNICATION_SKILLS,
@@ -81,7 +79,7 @@ import { SpeakingRubricGuide } from "../SpeakingRubricGuide";
 import { SpeakingSetDetailPage, SpeakingSetsPage } from "./SpeakingSetsPage";
 import SpeakingReportsPanel from "./SpeakingReportsPanel";
 import { coreFallbackActivities, isCompatibleCoreLibraryResponse } from "./speakingLibrary";
-import { speakingModeDescription, speakingModeLabel, speakingSupportSummary } from "../speakingCopy";
+import { speakingModeLabel, speakingSupportSummary } from "../speakingCopy";
 import "../speaking.css";
 import "../speaking-layout.css";
 import "../speaking-reading.css";
@@ -226,14 +224,6 @@ function MissingSpeakingSession({
         onClick={() => navigate("/speak/teacher")}
       >{t("Back to Speaking Tasks")}</button>
     </div>
-  );
-}
-
-function ShieldIcon() {
-  return (
-    <span className="speaking-privacy-dot" aria-hidden="true">
-      <CircleCheck size={14} />
-    </span>
   );
 }
 
@@ -496,11 +486,7 @@ function SpeakingTeacherDashboard({ navigate, initialTab = "tests" }: { navigate
       <main className="speaking-teacher-layout speaking-dashboard-layout">
         <section className="speaking-teacher-content speaking-library-page speaking-dashboard-page">
           <div className="speaking-dashboard-heading">
-            <div>
-              <span className="speaking-eyebrow"><Mic size={15} aria-hidden="true" />{" "}{t("Teacher workspace")}</span>
-              <h1>{t("Speaking Tasks")}</h1>
-              <p>{t("Create real communication tasks and collect evidence of what students can do.")}</p>
-            </div>
+            <h1>{t("Speaking Tasks")}</h1>
             {activeTab !== "read-aloud" && <button className="speaking-primary-button speaking-new-test-button" type="button" onClick={() => navigate("/speak/teacher/create")}>
               <Plus size={18} aria-hidden="true" />{" "}{t("New Speaking Task")}</button>}
           </div>
@@ -517,11 +503,12 @@ function SpeakingTeacherDashboard({ navigate, initialTab = "tests" }: { navigate
           </div>
           {activeTab === "tests" ? (
             <>
-              {openSessions.length > 0 && <section className="speaking-session-strip speaking-dashboard-live" aria-label={t("Active classroom sessions")}><div className="speaking-section-title"><div><span className="speaking-card-kicker">{t("Live now")}</span><h2>{t("Active classroom sessions")}</h2></div><span>{openSessions.length}{" "}{t("open")}</span></div>{openSessions.map(({ activity, session }) => <button className="speaking-session-row" key={session.id} type="button" onClick={() => navigate(`/speak/teacher/activity/${activity.id}?sessionId=${encodeURIComponent(session.id)}`)}><span className={`speaking-status-pill speaking-status-${session.status}`}>{session.status === "ready" ? t("Students joining") : session.status === "paused" ? t("Paused") : t("Running")}</span><strong>{activity.title}</strong><code>{session.joinCode}</code><span>{t("Open classroom")}{" "}<ArrowRight size={16} aria-hidden="true" /></span></button>)}</section>}
-              <div className="speaking-section-title speaking-library-section-heading"><div><span className="speaking-card-kicker">{t("Your workspace")}</span><h2>{t("My Speaking Tasks")}</h2><p>{t("Launch a saved task, edit its conversation, or add it to a Set.")}</p></div><button type="button" className="speaking-text-button" onClick={() => setActiveTab("core")}>{t("Browse Core Library")}{" "}<ArrowRight size={15} aria-hidden="true" /></button></div>
-              <SpeakingLibraryToolbar search={search} setSearch={setSearch} category={category} setCategory={setCategory} skill={skill} setSkill={setSkill} source={source} setSource={setSource} sort={sort} setSort={setSort} clearFilters={clearFilters} />
-              {library.length ? visibleItems.length ? <div className="speaking-activity-list speaking-dashboard-activity-list">{visibleItems.map((item) => <TeacherActivityRow key={item.activity.id} item={item} sets={sets} navigate={navigate} onRefresh={load} />)}</div> : <SpeakingNoMatches onClear={clearFilters} /> : <div className="speaking-empty-card"><img className="speaking-empty-art" src="/assets/speaking/empty-performance-tests.webp" alt="" width={132} height={132} /><h2>{t("Create your first Speaking Task")}</h2><p>{t("Start with a core scenario or build an open-ended conversation from scratch.")}</p><button type="button" className="speaking-primary-button" onClick={() => setActiveTab("core")}>{t("Browse Core Library")}</button></div>}
-              {completedItems.length > 0 && <section className="speaking-recent-sessions" aria-labelledby="recent-completed-sessions"><div className="speaking-section-title"><div><span className="speaking-card-kicker">{t("Classroom history")}</span><h2 id="recent-completed-sessions">{t("Recent completed sessions")}</h2></div><button type="button" className="speaking-text-button" onClick={() => navigate("/speak/teacher/reports")}>{t("View reports")}{" "}<ArrowRight size={15} aria-hidden="true" /></button></div><div className="speaking-recent-session-list">{completedItems.map((item) => <div className="speaking-recent-session" key={item.activity.id}><div><strong>{item.activity.title}</strong><span>{t(item.sessionCount === 1 ? "{value0} session" : "{value0} sessions", { value0: item.sessionCount })} · {item.lastSessionAt ? t("Completed {value0}", { value0: new Date(item.lastSessionAt).toLocaleDateString(locale) }) : t("Completed recently")}</span></div><span className="speaking-status-pill speaking-status-ended">{t("Completed")}</span></div>)}</div></section>}
+              {openSessions.length > 0 && <section className="speaking-session-strip speaking-dashboard-live" aria-label={t("Active classroom sessions")}><div className="speaking-section-title"><div><h2>{t("Active classroom sessions")}</h2></div><span>{openSessions.length}{" "}{t("open")}</span></div>{openSessions.map(({ activity, session }) => <button className="speaking-session-row" key={session.id} type="button" onClick={() => navigate(`/speak/teacher/activity/${activity.id}?sessionId=${encodeURIComponent(session.id)}`)}><span className={`speaking-status-pill speaking-status-${session.status}`}>{session.status === "ready" ? t("Students joining") : session.status === "paused" ? t("Paused") : t("Running")}</span><strong>{activity.title}</strong><code>{session.joinCode}</code><span>{t("Open classroom")}{" "}<ArrowRight size={16} aria-hidden="true" /></span></button>)}</section>}
+              {library.length > 0 && (
+                <SpeakingLibraryToolbar search={search} setSearch={setSearch} category={category} setCategory={setCategory} skill={skill} setSkill={setSkill} source={source} setSource={setSource} sort={sort} setSort={setSort} clearFilters={clearFilters} />
+              )}
+              {library.length ? visibleItems.length ? <div className="speaking-activity-list speaking-dashboard-activity-list">{visibleItems.map((item) => <TeacherActivityRow key={item.activity.id} item={item} sets={sets} navigate={navigate} onRefresh={load} />)}</div> : <SpeakingNoMatches onClear={clearFilters} /> : <div className="speaking-empty-card"><img className="speaking-empty-art" src="/assets/speaking/empty-performance-tests.webp" alt="" width={132} height={132} /><h2>{t("Create your first Speaking Task")}</h2><button type="button" className="speaking-primary-button" onClick={() => setActiveTab("core")}>{t("Browse Core Library")}</button></div>}
+              {completedItems.length > 0 && <section className="speaking-recent-sessions" aria-labelledby="recent-completed-sessions"><div className="speaking-section-title"><div><h2 id="recent-completed-sessions">{t("Recent completed sessions")}</h2></div><button type="button" className="speaking-text-button" onClick={() => navigate("/speak/teacher/reports")}>{t("View reports")}{" "}<ArrowRight size={15} aria-hidden="true" /></button></div><div className="speaking-recent-session-list">{completedItems.map((item) => <div className="speaking-recent-session" key={item.activity.id}><div><strong>{item.activity.title}</strong><span>{t(item.sessionCount === 1 ? "{value0} session" : "{value0} sessions", { value0: item.sessionCount })} · {item.lastSessionAt ? t("Completed {value0}", { value0: new Date(item.lastSessionAt).toLocaleDateString(locale) }) : t("Completed recently")}</span></div><span className="speaking-status-pill speaking-status-ended">{t("Completed")}</span></div>)}</div></section>}
             </>
           ) : activeTab === "read-aloud" ? (
             <SpeakingReadAloudTab onOpen={(activityId) => navigate(`/speak/teacher/activity/${encodeURIComponent(activityId)}?mode=read-aloud`)} />
@@ -530,20 +517,20 @@ function SpeakingTeacherDashboard({ navigate, initialTab = "tests" }: { navigate
               {showCoreTaskResults ? (
                 <>
                   <SpeakingCoreBreadcrumbs view={coreView} onNavigate={setCoreView} />
-                  <div className="speaking-section-title speaking-library-section-heading"><div><span className="speaking-card-kicker">{t(currentCategory?.name) ?? t(currentCollection?.name) ?? t("Core Library")}</span><h2 id="core-library-heading">{query ? t("Search results") : t("Speaking Tasks")}</h2><p>{query ? t("Results across {value0}.", { value0: currentCategory?.name ?? currentCollection?.name ?? "the Core Library" }) : currentCategory?.description ?? t("Choose a ready-made speaking task to preview or adapt.")}</p></div><span className="speaking-core-count">{visibleCore.length}{" "}{t("shown")}</span></div>
+                  <div className="speaking-section-title speaking-library-section-heading"><h2 id="core-library-heading">{query ? t("Search results") : t(currentCategory?.name ?? "Speaking Tasks")}</h2><span className="speaking-core-count">{visibleCore.length} {t("shown")}</span></div>
                   <SpeakingLibraryToolbar search={search} setSearch={setSearch} category={category} setCategory={setCategory} skill={skill} setSkill={setSkill} source="built-in" setSource={() => undefined} sort={sort} setSort={setSort} clearFilters={clearFilters} coreOnly showCategory={false} />
                   {visibleCore.length ? <div className="speaking-core-grid">{visibleCore.map((template) => <SpeakingCoreCard key={template.id} template={template} showHierarchy={coreView.kind !== "tasks"} working={workingTemplateId === template.id} onPreview={() => setPreviewTemplate(template)} onUse={() => void addCoreTemplate(template)} onCustomize={() => customizeTemplate(template)} />)}</div> : <SpeakingNoMatches onClear={clearFilters} />}
                 </>
               ) : coreView.kind === "collections" ? (
                 <>
-                  <div className="speaking-section-title speaking-library-section-heading"><div><span className="speaking-card-kicker">{t("Built-in scenarios")}</span><h2 id="core-library-heading">{t("Core Library")}</h2><p>{t("Ready-made speaking tasks for school and workplace English.")}</p></div><span className="speaking-core-count">{coreLibrary.length}{" "}{t("total")}</span></div>
+                  <h2 id="core-library-heading" className="sr-only">{t("Core Library")}</h2>
                   <SpeakingLibraryToolbar search={search} setSearch={setSearch} category={category} setCategory={setCategory} skill={skill} setSkill={setSkill} source="built-in" setSource={() => undefined} sort={sort} setSort={setSort} clearFilters={clearFilters} coreOnly showCategory={false} />
                   <div className="speaking-collection-grid">{SPEAKING_LIBRARY_COLLECTION_DEFINITIONS.map((collection) => <SpeakingCollectionCard key={collection.id} collection={collection} count={collectionCount(collection.id)} onOpen={() => setCoreView({ kind: "categories", collectionId: collection.id })} />)}</div>
                 </>
               ) : (
                 <>
                   <SpeakingCoreBreadcrumbs view={coreView} onNavigate={setCoreView} />
-                  <div className="speaking-section-title speaking-library-section-heading"><div><span className="speaking-card-kicker">{t("Collection")}</span><h2 id="core-library-heading">{t(currentCollection?.name)}</h2><p>{t(currentCollection?.description)}</p></div><span className="speaking-core-count">{currentCollection ? collectionCount(currentCollection.id) : 0}{" "}{t("tasks")}</span></div>
+                  <h2 id="core-library-heading" className="sr-only">{t(currentCollection?.name)}</h2>
                   <SpeakingLibraryToolbar search={search} setSearch={setSearch} category={category} setCategory={setCategory} skill={skill} setSkill={setSkill} source="built-in" setSource={() => undefined} sort={sort} setSort={setSort} clearFilters={clearFilters} coreOnly showCategory={false} />
                   <div className="speaking-category-grid">{currentCollection?.categories.map((categoryDefinition) => <SpeakingCategoryCard key={categoryDefinition.id} category={categoryDefinition} count={categoryCount(categoryDefinition.id)} onOpen={() => setCoreView({ kind: "tasks", collectionId: categoryDefinition.collectionId, categoryId: categoryDefinition.id })} />)}</div>
                 </>
@@ -649,7 +636,7 @@ function SpeakingCorePreview({ template, working, onClose, onUse, onCustomize }:
     const previous = document.activeElement;
     const preview = previewRef.current;
     if (!preview) return;
-    const focusable = () => Array.from(preview.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, select, textarea, [tabindex="0"]'));
+    const focusable = () => Array.from(preview.querySelectorAll<HTMLElement>('button:not(:disabled), summary, [href], input, select, textarea, [tabindex="0"]')).filter((item) => item.getClientRects().length);
     focusable()[0]?.focus();
     const trap = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
@@ -683,21 +670,27 @@ function SpeakingCorePreview({ template, working, onClose, onUse, onCustomize }:
       </div>
       <div className="speaking-preview-grid">
         <div><span className="speaking-preview-label">{t("Student goal")}</span><p>{resources.studentGoal}</p></div>
-        <div><span className="speaking-preview-label">{t("Learner role")}</span><p>{template.studentRole}</p></div>
-        <div><span className="speaking-preview-label">{t("Speaking partner context")}</span><p>{resources.aiContext ?? t("Act as {value0} in this situation.", { value0: template.aiRole })}</p></div>
-        <div><span className="speaking-preview-label">{t("Possible complication")}</span><p>{resources.possibleComplication ?? t("Respond naturally if the student takes a different direction.")}</p></div>
-        <div><span className="speaking-preview-label">{t("Duration")}</span><p>{t("{value0} min", { value0: speakingMinutes(template.durationSeconds) })}{" "}{t("· Assessment by default")}</p></div>
-        <div><span className="speaking-preview-label">{t("Target English")}</span><p>{t("Examples, not compulsory wording.")}</p><ul>{template.targetExpressions.map((expression) => <li key={expression}>{expression}</li>)}</ul></div>
-        <div><span className="speaking-preview-label">{t("Success conditions")}</span><ul>{(resources.successConditions.length ? resources.successConditions : ["Communicate the main idea.", "Respond and keep the conversation moving."]).map((item) => <li key={item}>{item}</li>)}</ul></div>
-        {resources.suggestedSteps.length > 0 && <div><span className="speaking-preview-label">{t("Suggested steps")}</span><ol>{resources.suggestedSteps.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ol></div>}
+        <div><span className="speaking-preview-label">{t("Duration")}</span><p>{formatDuration(template.durationSeconds)}</p></div>
+        <div><span className="speaking-preview-label">{t("Student role")}</span><p>{template.studentRole}</p></div>
+        <div><span className="speaking-preview-label">{t("Speaking partner role")}</span><p>{template.aiRole}</p></div>
       </div>
-      <SpeakingTextbookSupport resources={resources} />
-      <SpeakingKeywords words={resources.usefulVocabulary} />
-      <SpeakingReferenceSheet items={resources.referenceItems} />
-      <div className="speaking-preview-skills"><span className="speaking-preview-label">{t("Speaking partner role")}</span><p>{template.aiRole}</p><span className="speaking-preview-label">{t("Assessment criteria")}</span><ul>{template.rubric.filter((criterion) => criterion.enabled).map((criterion) => <li key={criterion.id}><strong>{criterion.name}</strong>: {criterion.description}</li>)}</ul></div>
-      <div className="speaking-preview-skills"><span className="speaking-preview-label">{t("Communication skills")}</span><div className="speaking-skill-tags">{speakingSkills(template).map((item) => <span key={item}>{t(item)}</span>)}</div></div>
+      <details className="speaking-preview-details">
+        <summary>{t("Task details")}</summary>
+        <div className="speaking-preview-grid">
+          {resources.aiContext && <div><span className="speaking-preview-label">{t("Speaking partner context")}</span><p>{resources.aiContext}</p></div>}
+          {resources.possibleComplication && <div><span className="speaking-preview-label">{t("Possible complication")}</span><p>{resources.possibleComplication}</p></div>}
+          {template.targetExpressions.length > 0 && <div><span className="speaking-preview-label">{t("Target English")}</span><ul>{template.targetExpressions.map((expression) => <li key={expression}>{expression}</li>)}</ul></div>}
+          {resources.successConditions.length > 0 && <div><span className="speaking-preview-label">{t("Success conditions")}</span><ul>{resources.successConditions.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+          {resources.suggestedSteps.length > 0 && <div><span className="speaking-preview-label">{t("Suggested steps")}</span><ol>{resources.suggestedSteps.map((item, index) => <li key={index}>{item}</li>)}</ol></div>}
+        </div>
+        <SpeakingTextbookSupport resources={resources} />
+        <SpeakingKeywords words={resources.usefulVocabulary} />
+        <SpeakingReferenceSheet items={resources.referenceItems} />
+        <div className="speaking-preview-skills"><span className="speaking-preview-label">{t("Assessment criteria")}</span><ul>{template.rubric.filter((criterion) => criterion.enabled).map((criterion) => <li key={criterion.id}><strong>{criterion.name}</strong>: {criterion.description}</li>)}</ul></div>
+        <div className="speaking-preview-skills"><span className="speaking-preview-label">{t("Communication skills")}</span><div className="speaking-skill-tags">{speakingSkills(template).map((item) => <span key={item}>{t(item)}</span>)}</div></div>
+      </details>
       <SpeakingRubricGuide rubric={template.rubric} />
-      <div className="speaking-preview-actions"><button type="button" className="speaking-outline-button" onClick={onClose}>{t("Close")}</button><button type="button" className="speaking-text-button" onClick={onCustomize}>{t("Customize")}</button><button type="button" className="speaking-primary-button" onClick={onUse} disabled={working}>{working ? t("Adding…") : t("Use as-is")}</button></div>
+      <div className="speaking-preview-actions"><button type="button" className="speaking-text-button" onClick={onCustomize}>{t("Customize")}</button><button type="button" className="speaking-primary-button" onClick={onUse} disabled={working}>{working ? t("Adding…") : t("Use as-is")}</button></div>
     </section>
   </div>;
 }
@@ -731,7 +724,7 @@ function TeacherActivityRow({
   const addToSet = async (setId: string) => { if (!setId) return; try { await speakingApi.addToSet(setId, activity.id); await onRefresh(); } catch (error) { window.alert(getErrorMessage(error, "The Speaking Task could not be added to that Set.")); } };
   const resources = speakingScenarioResources(activity.scenarioResources);
   const isBuiltIn = resources.builtIn === true || activity.teacherId === "speaking-template";
-  return <article className="speaking-activity-row"><SpeakingActivityThumbnail activity={activity} /><div className="speaking-activity-row-main"><div><strong>{activity.title}</strong><span>{activity.studentRole} · {t(speakingCategory(activity))}</span></div><p>{activity.scenario}</p><small>{t("{value0} min", { value0: speakingMinutes(activity.durationSeconds) })} · {activity.rubric.filter((criterion) => criterion.enabled).length}{" "}{t("criteria ·")}{" "}{t(item.sessionCount === 1 ? "{value0} session" : "{value0} sessions", { value0: item.sessionCount })}{item.lastSessionAt ? t(" · Last used {value0}", { value0: new Date(item.lastSessionAt).toLocaleDateString(locale) }) : ""}</small><div className="speaking-row-context-tags"><span className="speaking-mode-badge speaking-mode-badge-compact">{t(speakingModeLabel(activity.mode))}</span><span>{isBuiltIn ? t("Built-in") : t("My version")}</span>{speakingSkills(activity).slice(0, 2).map((item) => <span key={item}>{t(item)}</span>)}{item.setMemberships.map((set) => <span key={set.id}>{set.name}</span>)}</div></div><div className="speaking-activity-row-meta">{item.activeSession ? <span className={`speaking-status-pill speaking-status-${item.activeSession.status}`}>{item.activeSession.status === "ready" ? t("Students joining") : item.activeSession.status === "paused" ? t("Paused") : t("Live")}</span> : <span className="speaking-status-pill speaking-status-ready">{t("Ready to launch")}</span>}<span>{t("Speaking partner ·")}{" "}{activity.aiRole}</span></div><div className="speaking-activity-row-actions"><button type="button" className="speaking-row-launch" onClick={() => navigate(`/speak/teacher/activity/${activity.id}`)}>{item.activeSession ? t("Open") : t("Launch")}</button><button type="button" onClick={() => navigate(`/speak/teacher/activity/${activity.id}`)} aria-label={t("Open {value0}", { value0: activity.title })}><ChevronRight size={18} aria-hidden="true" /></button><details><summary aria-label={t("More actions for {value0}", { value0: activity.title })}><MoreHorizontal size={18} aria-hidden="true" /></summary><div className="speaking-overflow-menu"><button type="button" onClick={() => navigate(`/speak/teacher/activity/${activity.id}/edit`)}>{t("Edit")}</button><button type="button" onClick={() => void duplicate()}>{t("Duplicate")}</button><label>{t("Add to Set")}<select aria-label={t("Add {value0} to a Set", { value0: activity.title })} defaultValue="" onChange={(event) => void addToSet(event.target.value)}><option value="">{t("Choose a Set…")}</option>{sets.filter((set) => !item.setMemberships.some((membership) => membership.id === set.id)).map((set) => <option key={set.id} value={set.id}>{set.name}</option>)}</select></label><button type="button" className="is-danger" onClick={() => void remove()}><Trash2 size={15} aria-hidden="true" />{t("Delete")}</button></div></details></div></article>;
+  return <article className="speaking-activity-row"><SpeakingActivityThumbnail activity={activity} /><div className="speaking-activity-row-main"><div><strong>{activity.title}</strong><span>{activity.studentRole} · {t(speakingCategory(activity))}</span></div><p>{activity.scenario}</p><small>{t("{value0} min", { value0: speakingMinutes(activity.durationSeconds) })} · {activity.rubric.filter((criterion) => criterion.enabled).length}{" "}{t("criteria ·")}{" "}{t(item.sessionCount === 1 ? "{value0} session" : "{value0} sessions", { value0: item.sessionCount })}{item.lastSessionAt ? t(" · Last used {value0}", { value0: new Date(item.lastSessionAt).toLocaleDateString(locale) }) : ""}</small><div className="speaking-row-context-tags"><span className="speaking-mode-badge speaking-mode-badge-compact">{t(speakingModeLabel(activity.mode))}</span><span>{isBuiltIn ? t("Built-in") : t("My version")}</span>{speakingSkills(activity).slice(0, 2).map((item) => <span key={item}>{t(item)}</span>)}{item.setMemberships.map((set) => <span key={set.id}>{set.name}</span>)}</div></div><div className="speaking-activity-row-meta">{item.activeSession ? <span className={`speaking-status-pill speaking-status-${item.activeSession.status}`}>{item.activeSession.status === "ready" ? t("Students joining") : item.activeSession.status === "paused" ? t("Paused") : t("Live")}</span> : <span className="speaking-status-pill speaking-status-ready">{t("Ready to launch")}</span>}<span>{t("Speaking partner ·")}{" "}{activity.aiRole}</span></div><div className="speaking-activity-row-actions"><button type="button" className="speaking-row-launch" aria-label={t("Open {value0}", { value0: activity.title })} onClick={() => navigate(`/speak/teacher/activity/${activity.id}`)}>{t("Open")}</button><details><summary aria-label={t("More actions for {value0}", { value0: activity.title })}><MoreHorizontal size={18} aria-hidden="true" /></summary><div className="speaking-overflow-menu"><button type="button" onClick={() => navigate(`/speak/teacher/activity/${activity.id}/edit`)}>{t("Edit")}</button><button type="button" onClick={() => void duplicate()}>{t("Duplicate")}</button><label>{t("Add to Set")}<select aria-label={t("Add {value0} to a Set", { value0: activity.title })} defaultValue="" onChange={(event) => void addToSet(event.target.value)}><option value="">{t("Choose a Set…")}</option>{sets.filter((set) => !item.setMemberships.some((membership) => membership.id === set.id)).map((set) => <option key={set.id} value={set.id}>{set.name}</option>)}</select></label><button type="button" className="is-danger" onClick={() => void remove()}><Trash2 size={15} aria-hidden="true" />{t("Delete")}</button></div></details></div></article>;
 }
 
 function SpeakingActivityThumbnail({ activity }: { activity: SpeakingActivity }) {
@@ -812,107 +805,13 @@ const blankSpeakingDraft = (): SpeakingCreateActivityInput => ({
   }
 });
 
-function SpeakingCreateChoice({
-  onBrowseCore,
-  onStartScratch,
-  onBack
-}: {
-  onBrowseCore: () => void;
-  onStartScratch: () => void;
-  onBack: () => void;
-}) {
-  const { t } = useSiteTranslation();
-  return (
-    <div className="speaking-page-shell speaking-teacher-shell speaking-dashboard-shell">
-      <main className="speaking-teacher-layout speaking-dashboard-layout">
-        <section className="speaking-teacher-content speaking-create-choice" aria-labelledby="speaking-create-choice-title">
-          <button type="button" className="speaking-text-button speaking-create-back" onClick={onBack}>
-            <ArrowLeft size={15} aria-hidden="true" />{" "}{t("Back to Speaking Tasks")}</button>
-          <span className="speaking-eyebrow"><Plus size={15} aria-hidden="true" />{" "}{t("New Speaking Task")}</span>
-          <h1 id="speaking-create-choice-title">{t("How would you like to start?")}</h1>
-          <p className="speaking-create-choice-intro">{t("Choose a complete real-world scenario to customise, or build an open-ended conversation for your class.")}</p>
-          <div className="speaking-choice-grid">
-            <button type="button" className="speaking-choice-card is-featured" onClick={onBrowseCore}>
-              <span className="speaking-choice-icon"><ClipboardCheck size={22} aria-hidden="true" /></span>
-              <span className="speaking-choice-card-copy"><strong>{t("Use the Core Library")}</strong><span>{t("Start with a ready-made School or Workplace speaking task, then adapt it for your learners.")}</span></span>
-              <span className="speaking-choice-action">{t("Browse Core Library")}{" "}<ArrowRight size={16} aria-hidden="true" /></span>
-            </button>
-            <button type="button" className="speaking-choice-card" onClick={onStartScratch}>
-              <span className="speaking-choice-icon"><Pencil size={22} aria-hidden="true" /></span>
-              <span className="speaking-choice-card-copy"><strong>{t("Start from scratch")}</strong><span>{t("Write your own situation, set the student goal, and shape the classroom task in a few clear steps.")}</span></span>
-              <span className="speaking-choice-action">{t("Build a new task")}{" "}<ArrowRight size={16} aria-hidden="true" /></span>
-            </button>
-          </div>
-        </section>
-      </main>
-    </div>
-  );
-}
-
-const SPEAKING_DURATION_PRESETS = [120, 180, 300, 420] as const;
-
-const SPEAKING_SUPPORT_OPTIONS: Array<{ key: keyof SpeakingSupportSettings; label: string; description: string }> = [
-  { key: "showTargetExpressions", label: "Target expressions", description: "Show useful expressions and keywords for this task." },
-  { key: "showContext", label: "Context", description: "Show reference facts, maps, images, menus or other task material." },
-  { key: "showTranscript", label: "Conversation transcript", description: "Let students read the conversation while speaking." },
-  { key: "allowReplay", label: "Replay partner", description: "Let students replay the partner’s latest message." },
-  { key: "allowHelp", label: "Help", description: "Let students request an extra hint during the task." }
+const SPEAKING_SUPPORT_OPTIONS: Array<{ key: keyof SpeakingSupportSettings; label: string }> = [
+  { key: "showTargetExpressions", label: "Target expressions" },
+  { key: "showContext", label: "Context" },
+  { key: "showTranscript", label: "Conversation transcript" },
+  { key: "allowReplay", label: "Replay partner" },
+  { key: "allowHelp", label: "Help" }
 ];
-
-function SpeakingDurationField({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  const { t } = useSiteTranslation();
-  const isCustom = !SPEAKING_DURATION_PRESETS.includes(
-    value as (typeof SPEAKING_DURATION_PRESETS)[number],
-  );
-  return (
-    <label>{t("Speaking time")}<select
-        value={isCustom ? "custom" : String(value)}
-        onChange={(event) =>
-          onChange(
-            event.target.value === "custom"
-              ? isCustom
-                ? value
-                : 240
-              : Number(event.target.value),
-          )
-        }
-      >
-        <option value={120}>{t("2 minutes")}</option>
-        <option value={180}>{t("3 minutes")}</option>
-        <option value={300}>{t("5 minutes")}</option>
-        <option value={420}>{t("7 minutes")}</option>
-        <option value="custom">{t("Custom")}</option>
-      </select>
-      {isCustom && (
-        <div className="speaking-custom-duration">
-          <input
-            type="number"
-            min={2}
-            max={7}
-            step={1}
-            value={Math.round(value / 60)}
-            onChange={(event) => {
-              const minutes = Number(event.target.value);
-              onChange(
-                (Number.isFinite(minutes)
-                  ? Math.min(7, Math.max(2, Math.round(minutes)))
-                  : 2) * 60,
-              );
-            }}
-            aria-label={t("Custom speaking time in minutes")}
-          />
-          <span>{t("minutes")}</span>
-        </div>
-      )}
-    </label>
-  );
-}
 
 function SpeakingCreatePage({
   navigate,
@@ -921,12 +820,16 @@ function SpeakingCreatePage({
   navigate: Navigate;
   activityId?: string;
 }) {
-  const { t } = useSiteTranslation();
+  const { t, language } = useSiteTranslation();
   const editing = Boolean(activityId);
   const templateId = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("templateId") ?? "";
-  const initialTemplate = coreFallbackActivities().find((template) => template.id === templateId) ?? coreFallbackActivities()[9]!;
-  const [draft, setDraft] = useState<SpeakingCreateActivityInput>(() => draftFromTemplate(initialTemplate));
-  const [createMode, setCreateMode] = useState(() => editing || Boolean(templateId));
+  const ja = language === "ja";
+  const [standardEnabled, setStandardEnabled] = useState(false);
+  const [draft, setDraft] = useState<SpeakingCreateActivityInput>(() => {
+    const template = templateId && coreFallbackActivities().find((item) => item.id === templateId);
+    return template ? draftFromTemplate(template) : blankSpeakingDraft();
+  });
+  const errorRef = useRef<HTMLParagraphElement>(null);
   const expressionIds = useRef<string[]>([]);
   const isDirtyRef = useRef(false);
   const expressionId = (index: number) => expressionIds.current[index] ?? (expressionIds.current[index] = crypto.randomUUID());
@@ -1018,7 +921,7 @@ function SpeakingCreatePage({
       ),
     );
   const addExpression = () => {
-    if (!newExpression.trim() || draft.targetExpressions.length >= 12) return;
+    if (!newExpression.trim() || draft.targetExpressions.length >= SPEAKING_LIMITS.expressions) return;
     update("targetExpressions", [
       ...draft.targetExpressions,
       newExpression.trim(),
@@ -1026,12 +929,14 @@ function SpeakingCreatePage({
     setNewExpression("");
   };
   useEffect(() => {
-    if (activityId || !templateId) return;
+    if (activityId) return;
     let cancelled = false;
     void speakingApi
       .templates()
       .then((payload) => {
-        if (cancelled || isDirtyRef.current) return;
+        if (cancelled) return;
+        setStandardEnabled((payload as { standardEnabled?: boolean }).standardEnabled === true);
+        if (!templateId || isDirtyRef.current) return;
         const template = ((payload as { items?: SpeakingActivity[] }).items ?? []).find((item) => item.id === templateId);
         if (template) {
           setDraft(draftFromTemplate(template));
@@ -1070,7 +975,6 @@ function SpeakingCreatePage({
     };
   }, [activityId]);
   useEffect(() => {
-    if (!createMode) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!isDirtyRef.current) return;
       event.preventDefault();
@@ -1078,10 +982,16 @@ function SpeakingCreatePage({
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [createMode, saving]);
+  }, []);
+  useEffect(() => {
+    if (formError) errorRef.current?.focus();
+  }, [formError]);
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving || activityLoadFailed) return;
+    if (saving || uploadingContextImage || activityLoadFailed) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const launch = standardEnabled && !editing && submitter instanceof HTMLButtonElement && submitter.value === "launch";
+    setFormError("");
     if (!draft.title.trim() || !draft.scenario.trim() || !draft.aiRole.trim() || !draft.studentRole.trim()) {
       setFormError("Task name, speaking situation, partner role, and student role are required.");
       return;
@@ -1099,16 +1009,32 @@ function SpeakingCreatePage({
       const normalizedResources = speakingScenarioResources({
         ...draft.scenarioResources,
         studentGoal: resourceDraft.studentGoal,
-        successConditions: resourceDraft.successConditions.length ? resourceDraft.successConditions : [resourceDraft.studentGoal]
+        successConditions: resourceDraft.successConditions.some((line) => line.trim()) ? resourceDraft.successConditions : [resourceDraft.studentGoal]
       });
-      const payloadInput = { ...draft, scenarioResources: normalizedResources };
+      const targetExpressions = draft.targetExpressions.map((item) => item.trim()).filter(Boolean);
+      if (newExpression.trim()) targetExpressions.push(newExpression.trim());
+      if (targetExpressions.length > SPEAKING_LIMITS.expressions) {
+        setFormError(ja ? "目標表現は12個までです。" : "Use up to 12 target expressions.");
+        return;
+      }
+      const payloadInput = { ...draft, targetExpressions, scenarioResources: normalizedResources };
       const payload = (
         editing && activityId
           ? await speakingApi.updateActivity(activityId, payloadInput)
           : await speakingApi.createActivity(payloadInput)
       ) as { activity: SpeakingActivity };
       isDirtyRef.current = false;
-      navigate(`/speak/teacher/activity/${payload.activity.id}`);
+      const path = `/speak/teacher/activity/${payload.activity.id}`;
+      if (launch) {
+        try {
+          await speakingApi.launchSession(payload.activity.id);
+        } catch {
+          // A retry must never create another task. Reload sessions in case only the response was lost.
+          navigate(`${path}?launch=unconfirmed`);
+          return;
+        }
+      }
+      navigate(path);
     } catch (createError) {
       setFormError(
         getErrorMessage(
@@ -1124,23 +1050,13 @@ function SpeakingCreatePage({
   };
   if (loadingActivity) return <TeacherLoading />;
   if (activityLoadFailed) return <MissingSpeakingSession navigate={navigate} message={formError} />;
-  if (!editing && !templateId && !createMode) {
-    return <SpeakingCreateChoice onBrowseCore={() => navigate("/speak/teacher/core")} onStartScratch={() => { setDraft(blankSpeakingDraft()); setCreateMode(true); }} onBack={() => navigate("/speak/teacher")} />;
-  }
   return (
     <div className="speaking-page-shell speaking-teacher-shell">
       <main className="speaking-teacher-layout">
         <form className="speaking-builder" onSubmit={handleCreate}>
           <div className="speaking-builder-header">
             <div>
-              <span className="speaking-eyebrow">
-                  <Edit3 size={15} aria-hidden="true" />{" "}{t("Speaking task")}</span>
               <h1>{editing ? t("Edit Speaking Task") : t("Create a Speaking Task")}</h1>
-              <p>
-                {editing
-                  ? t("Update the reusable activity. Existing classroom sessions keep their original setup.")
-                  : t("Adapt a conversation from your textbook. Save the task, then launch it for your class.")}
-              </p>
             </div>
             <div className="speaking-builder-header-actions">
               <button
@@ -1155,78 +1071,28 @@ function SpeakingCreatePage({
                 }
               >
                 <ArrowLeft size={15} aria-hidden="true" />{t("Back")}</button>
-              <button
-                type="submit"
-                className="speaking-primary-button"
-                disabled={saving}
-              >
-                {saving ? (
-                  <LoaderCircle
-                    size={17}
-                    className="speaking-spin"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Check size={17} aria-hidden="true" />
-                )}
-                {editing ? t("Save changes") : t("Create task")}
-              </button>
+              {!editing && <button type="button" className="speaking-outline-button" onClick={() => leaveBuilder("/speak/teacher/core")}>{t("Core Library")}</button>}
             </div>
           </div>
-          <section id="speaking-template" className="speaking-builder-card">
-            <div className="speaking-builder-card-heading">
-              <div>
-                  <span className="speaking-card-kicker">{t("Start with a task")}</span>
-                <h2>{t("Pick a familiar conversation")}</h2>
-              </div>
-               <span className="speaking-builder-step">{t("Optional")}</span>
-            </div>
-            <div className="speaking-template-grid">
-              {coreFallbackActivities().map((template) => (
-                <button
-                  type="button"
-                  className={`speaking-template-card${draft.title === template.title ? " is-selected" : ""}`}
-                  key={template.id}
-                  onClick={() => {
-                    if (isDirtyRef.current && !window.confirm("Replace your unsaved changes with this template?")) return;
-                    isDirtyRef.current = true;
-                    setFormError("");
-                    setDraft(draftFromTemplate(template));
-                  }}
-                >
-                  {template.scenarioResources?.imageSrc ? <img className="speaking-template-image" src={template.scenarioResources.imageSrc} alt="" width={52} height={52} loading="lazy" /> : <span className="speaking-template-image speaking-template-image-placeholder" aria-hidden="true"><ClipboardCheck size={21} /></span>}
-                  <span className="speaking-template-copy">
-                    <strong>{template.title}</strong>
-                    <small>{template.scenario}</small>
-                    <small>{t(speakingCategory(template))} · {speakingSkills(template).slice(0, 2).map((skill) => t(skill)).join(" · ")}</small>
-                  </span>
-                  {draft.title === template.title && (
-                    <Check size={16} aria-hidden="true" />
-                  )}
-                </button>
-              ))}
-            </div>
-          </section>
           <section id="speaking-situation" className="speaking-builder-card">
-            <div className="speaking-builder-card-heading">
-              <div>
-                <span className="speaking-card-kicker">{t("The conversation")}</span>
-                <h2>{t("Give students a clear situation")}</h2>
-              </div>
-               <span className="speaking-builder-step">01</span>
-            </div>
-            <div className="speaking-builder-form-grid">
+            <div className="speaking-builder-form-grid speaking-task-fields">
               <label>{t("Task name")}<input
+                  required
+                  maxLength={SPEAKING_LIMITS.title}
                   value={draft.title}
                   onChange={(event) => update("title", event.target.value)}
                 />
               </label>
               <label>{t("Speaking partner role")}<input
+                  required
+                  maxLength={SPEAKING_LIMITS.role}
                   value={draft.aiRole}
                   onChange={(event) => update("aiRole", event.target.value)}
                 />
               </label>
               <label>{t("Student role")}<input
+                  required
+                  maxLength={SPEAKING_LIMITS.role}
                   value={draft.studentRole}
                   onChange={(event) =>
                     update("studentRole", event.target.value)
@@ -1234,376 +1100,338 @@ function SpeakingCreatePage({
                 />
               </label>
               <label className="speaking-span-2">{t("Speaking situation")}<textarea
+                  required
+                  maxLength={SPEAKING_LIMITS.scenario}
                   value={draft.scenario}
                   onChange={(event) => update("scenario", event.target.value)}
-                  rows={3}
+                  rows={2}
                 />
               </label>
               <label className="speaking-span-2">{t("Student goal")}<textarea
+                  required
+                  maxLength={240}
                   value={resourceDraft.studentGoal}
                   onChange={(event) => updateResources({ studentGoal: event.target.value })}
-                  placeholder={t("What should the student accomplish in this conversation?")}
+                  placeholder={t("What should students achieve?")}
                   rows={2}
                 />
-                <small>{t("This is the main requirement used to assess the task.")}</small>
               </label>
 
             </div>
           </section>
-          <section id="speaking-language" className="speaking-builder-card">
-            <div className="speaking-builder-card-heading">
-              <div>
-                <span className="speaking-card-kicker">{t("Target English")}</span>
-                <h2>{t("Help students prepare")}</h2>
-              </div>
-              <span className="speaking-builder-step">{t("Optional")}</span>
-            </div>
-            <section className="speaking-context-editor speaking-span-2" aria-labelledby="speaking-context-editor-title">
-              <input
-                ref={contextImageInputRef}
-                className="speaking-visually-hidden-file-input"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.currentTarget.value = "";
-                  if (file) void uploadContextImage(file);
-                }}
-              />
-              <div className="speaking-resource-editor-heading">
-                <div>
-                  <span className="speaking-card-kicker">{t("Optional visual support")}</span>
-                  <h3 id="speaking-context-editor-title">{t("Context image")}</h3>
-                  <p>{t("Add an image students can use during the task. Maps, menus, photos and timetables work well.")}</p>
-                </div>
-              </div>
-              {contextDraft ? (
-                <>
-                  <div className="speaking-context-editor-preview">
-                    {contextDraft.imageUrl ? <img src={contextDraft.imageUrl} alt={contextDraft.alt ?? t("Context image preview")} loading="lazy" /> : <div className="speaking-context-editor-empty">{t("No image uploaded yet.")}</div>}
-                    <div><strong>{contextDraft.title || t("Context image")}</strong><span>{contextDraft.description || t("Students can use this visual while speaking.")}</span><small>{contextDraft.assetId ? t("Uploaded image") : t("Built-in image")}{" "}{t("· Student support")}</small></div>
-                  </div>
-                  <div className="speaking-context-editor-actions">
-                    <button type="button" className="speaking-outline-button" onClick={() => contextImageInputRef.current?.click()} disabled={uploadingContextImage}>
-                      {uploadingContextImage ? <LoaderCircle size={16} className="speaking-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
-                      {uploadingContextImage ? t("Uploading…") : t("Replace image")}
-                    </button>
-                    <button type="button" className="speaking-text-button speaking-context-remove" onClick={() => void removeContext()} disabled={uploadingContextImage}>{t("Remove image")}</button>
-                  </div>
-                  <label className="speaking-context-instruction">{t("Student instruction")}{" "}<small>{t("(optional)")}</small>
-                    <textarea rows={2} value={contextDraft.description ?? ""} onChange={(event) => updateContext({ description: event.target.value || undefined })} placeholder={t("Use the menu to choose what you want to order.")} />
-                  </label>
-                </>
-              ) : (
-                <div className="speaking-context-editor-empty-state">
-                  <p>{t("Add an image students can use during the task.")}</p>
-                  <button type="button" className="speaking-outline-button" onClick={() => contextImageInputRef.current?.click()} disabled={uploadingContextImage}>
-                    {uploadingContextImage ? <LoaderCircle size={16} className="speaking-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
-                    {uploadingContextImage ? t("Uploading…") : t("Add image")}
-                  </button>
-                </div>
-              )}
-              {contextImageError && <p className="speaking-error" role="alert">{contextImageError}</p>}
-            </section>
-            <div className="speaking-target-english-heading">
-              <div><span className="speaking-card-kicker">{t("Target English")}</span><p>{t("Optional phrases students may use.")}</p></div>
-            </div>
-            <div className="speaking-expression-editor">
-              {draft.targetExpressions.map((expression, index) => (
-                <div
-                  className="speaking-expression-chip"
-                  key={expressionId(index)}
-                >
-                  <MessageCircle size={16} aria-hidden="true" />
-                  <input
-                    value={expression}
-                    aria-label={t("Target expression {value0}", { value0: index + 1 })}
+          <details id="speaking-settings" className="speaking-advanced-settings">
+            <summary>{t("Task settings")}<span>{t(speakingModeLabel(selectedMode))} · {formatDuration(draft.durationSeconds)}</span></summary>
+            <div className="speaking-advanced-content">
+              <div className="speaking-settings-grid">
+                <label>{t("Mode")}
+                  <select value={selectedMode} onChange={(event) => update("mode", event.target.value as SpeakingMode)}>
+                    {SPEAKING_MODES.map((mode) => <option key={mode} value={mode}>{t(SPEAKING_MODE_LABELS[mode])}</option>)}
+                  </select>
+                </label>
+                <label>{t("Speaking time")}
+                  <select value={draft.durationSeconds} onChange={(event) => update("durationSeconds", Number(event.target.value))}>
+                    {draft.durationSeconds % 60 !== 0 && <option value={draft.durationSeconds}>{formatDuration(draft.durationSeconds)}</option>}
+                    {[2, 3, 4, 5, 6, 7].map((minutes) => <option key={minutes} value={minutes * 60}>{t("{value0} min", { value0: minutes })}</option>)}
+                  </select>
+                </label>
+                <label>{t("Feedback language")}<select
+                    value={draft.nativeLanguage}
                     onChange={(event) =>
                       update(
-                        "targetExpressions",
-                        draft.targetExpressions.map((item, candidateIndex) =>
-                          candidateIndex === index ? event.target.value : item,
-                        ),
+                        "nativeLanguage",
+                        event.target.value as SpeakingNativeLanguage,
                       )
                     }
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      expressionIds.current.splice(index, 1);
-                      update("targetExpressions", draft.targetExpressions.filter((_, candidateIndex) => candidateIndex !== index));
-                    }}
-                    aria-label={t("Remove {value0}", { value0: expression })}
                   >
-                    <X size={15} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-              <div className="speaking-add-expression">
-                <input
-                  value={newExpression}
-                  aria-label={t("New target expression")}
-                  onChange={(event) => setNewExpression(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      addExpression();
-                    }
-                  }}
-                  placeholder={t("Add an expression")}
-                />
-                <button
-                  type="button"
-                  className="speaking-outline-button"
-                  onClick={addExpression}
-                >
-                  <Plus size={16} aria-hidden="true" />{t("Add")}</button>
-              </div>
-            </div>
-          </section>
-          <section id="speaking-settings" className="speaking-builder-card">
-            <div className="speaking-builder-card-heading">
-              <div>
-                  <span className="speaking-card-kicker">{t("Classroom settings")}</span>
-                  <h2>{t("Choose how the class will use it")}</h2>
-                </div>
-              <span className="speaking-builder-step">02</span>
-            </div>
-            <section className="speaking-mode-support-config speaking-span-2" aria-labelledby="speaking-mode-title">
-              <div className="speaking-mode-config-heading">
-                <div>
-                  <span className="speaking-card-kicker">{t("Mode and student support")}</span>
-                  <h3 id="speaking-mode-title">{t("How will students use this task?")}</h3>
-                  <p>{t("Choose the conditions that fit the classroom goal. Changing the mode keeps your current custom support choices.")}</p>
-                </div>
-                <span className={`speaking-mode-badge speaking-mode-${selectedMode}`}>{t(speakingModeLabel(selectedMode))}</span>
-              </div>
-              <fieldset className="speaking-mode-picker">
-                <legend className="sr-only">{t("Speaking task mode")}</legend>
-                <div className="speaking-mode-option-grid">
-                  {SPEAKING_MODES.map((mode) => <label className={`speaking-mode-option${selectedMode === mode ? " is-selected" : ""}`} key={mode}>
-                    <input type="radio" name="speaking-mode" value={mode} checked={selectedMode === mode} onChange={() => update("mode", mode)} />
-                    <span><strong>{t(SPEAKING_MODE_LABELS[mode])}</strong><small>{t(speakingModeDescription(mode))}</small></span>
-                  </label>)}
-                </div>
-              </fieldset>
-              <fieldset className="speaking-support-picker">
-                <legend>{t("Student support")}</legend>
-                <p>{t("Choose what students can use while speaking. Context and target English may be part of the task, so you decide what is appropriate.")}</p>
-                <div className="speaking-support-option-list">
-                  {SPEAKING_SUPPORT_OPTIONS.map((option) => <label key={option.key}>
-                    <input type="checkbox" checked={selectedSupportSettings[option.key]} onChange={(event) => updateSupportSetting(option.key, event.target.checked)} />
-                    <span><strong>{t(option.label)}</strong><small>{t(option.description)}</small></span>
-                  </label>)}
-                </div>
-                <div className="speaking-support-recommendation">
-                  <p>{selectedMode === "practice" ? t("Practice starts with all support available.") : t("Assessment starts with transcript, replay and Help off. You can turn them on when they are appropriate for the task.")}</p>
-                  <button type="button" className="speaking-outline-button" onClick={applyRecommendedSupport}>{t("Use recommended settings")}</button>
-                </div>
-              </fieldset>
-            </section>
-            <div className="speaking-settings-grid">
-              <SpeakingDurationField
-                value={draft.durationSeconds}
-                onChange={(value) => update("durationSeconds", value)}
-              />
-              <label>{t("Feedback language")}<select
-                  value={draft.nativeLanguage}
-                  onChange={(event) =>
-                    update(
-                      "nativeLanguage",
-                      event.target.value as SpeakingNativeLanguage,
-                    )
-                  }
-                >
-                  {SPEAKING_NATIVE_LANGUAGES.map((language) => (
-                    <option key={language} value={language}>
-                      {t(SPEAKING_NATIVE_LANGUAGE_LABELS[language])}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>{t("Student identification")}<select
-                  value={draft.identifierMode}
-                  onChange={(event) =>
-                    update(
-                      "identifierMode",
-                      event.target.value as SpeakingIdentifierMode,
-                    )
-                  }
-                >
-                  {SPEAKING_IDENTIFIER_MODES.map((mode) => (
-                    <option key={mode} value={mode}>
-                      {t(SPEAKING_IDENTIFIER_MODE_LABELS[mode])}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </section>
-          <section id="speaking-rubric" className="speaking-builder-card speaking-advanced-card">
-            <details className="speaking-advanced-settings">
-              <summary>{t("Advanced settings")}{" "}<span>{t("Task metadata, conversation guidance, image details, and rubric customization")}</span></summary>
-              <div className="speaking-advanced-content">
-                <div className="speaking-resource-editor">
-                  <div className="speaking-resource-grid">
-                    <label>{t("Opening line")}<input value={resourceDraft.openingLine} onChange={(event) => updateResources({ openingLine: event.target.value })} />
-                    </label>
-                    <label>{t("Speaking partner context")}<textarea rows={2} value={resourceDraft.aiContext ?? ""} onChange={(event) => updateResources({ aiContext: event.target.value || undefined })} placeholder={t("What your speaking partner knows, wants, or can offer in this situation")} />
-                    </label>
-                    <label>{t("Possible complication")}<textarea rows={2} value={resourceDraft.possibleComplication ?? ""} onChange={(event) => updateResources({ possibleComplication: event.target.value || undefined })} placeholder={t("A natural change or problem the speaking partner may introduce")} />
-                    </label>
-                    <label>{t("Success conditions")}{" "}<small>{t("(one per line)")}</small>
-                      <textarea rows={3} value={resourceDraft.successConditions.join("\n")} onChange={(event) => updateResources({ successConditions: event.target.value.split(/\r?\n/u) })} placeholder={t("Leave blank to use the Student goal.")} />
-                    </label>
-                    <label className="speaking-span-2">{t("Suggested steps")}{" "}<small>{t("(one per line)")}</small>
-                      <textarea rows={4} value={resourceDraft.suggestedSteps.join("\n")} onChange={(event) => updateResources({ suggestedSteps: event.target.value.split(/\r?\n/u) })} />
-                    </label>
-                    <label>{t("Useful vocabulary")}{" "}<small>{t("(one per line)")}</small>
-                      <textarea rows={4} value={resourceDraft.usefulVocabulary.join("\n")} onChange={(event) => updateResources({ usefulVocabulary: event.target.value.split(/\r?\n/u) })} />
-                    </label>
-                    <label className="speaking-span-2">{t("Example dialogue")}
-                      <textarea aria-label={t("Example dialogue")} rows={6} maxLength={2400} value={resourceDraft.exampleDialogue ?? ""} onChange={(event) => updateResources({ exampleDialogue: event.target.value || undefined })} placeholder={t("You: ...\nPartner: ...")} />
-                      <small>{t("Optional language support, not a required script. Use bracketed placeholders for task details.")}</small>
-                    </label>
-                    <label>{t("Reference material")}{" "}<small>{t("(one item per line: label | detail)")}</small>
-                      <textarea rows={4} value={resourceDraft.referenceItems.map((item) => item.detail !== undefined ? `${item.label}|${item.detail}` : item.label).join("\n")} onChange={(event) => updateResources({ referenceItems: event.target.value.split(/\r?\n/u).map((line) => { const [label, ...detail] = line.split("|"); return { label: label ?? "", ...(detail.length ? { detail: detail.join("|") } : {}) }; }) })} />
-                    </label>
-                  </div>
-                </div>
-                {contextDraft && (
-                  <div className="speaking-context-advanced">
-                    <div className="speaking-advanced-subheading">
-                      <strong>{t("Advanced image details")}</strong>
-                      <span>{t("Optional metadata retained for built-in and uploaded visuals.")}</span>
-                    </div>
-                    <div className="speaking-context-editor-fields">
-                      <label>{t("Context title")}<input value={contextDraft.title ?? ""} onChange={(event) => updateContext({ title: event.target.value || undefined })} placeholder={t("Museum map")} /></label>
-                      <label>{t("Context type")}<select value={contextDraft.type ?? "photo"} onChange={(event) => updateContext({ type: event.target.value as SpeakingContext["type"] })}>{SPEAKING_CONTEXT_TYPES.map((type) => <option key={type} value={type}>{t(type)}</option>)}</select></label>
-                      <label className="speaking-span-2">{t("Alt text")}<textarea rows={2} value={contextDraft.alt ?? ""} onChange={(event) => updateContext({ alt: event.target.value || undefined })} placeholder={t("A simple map showing the nearby museum")} /></label>
-                    </div>
-                  </div>
-                )}
-                <div className="speaking-advanced-grid">
-                  <label>{t("Task category")}<select value={resourceDraft.category ?? SPEAKING_CATEGORIES[0]} onChange={(event) => updateResources({ category: event.target.value })}>
-                      {SPEAKING_CATEGORIES.map((item) => <option key={item} value={item}>{t(item)}</option>)}
-                    </select>
-                  </label>
-                  <label>{t("Additional focus or class content")}<textarea value={resourceDraft.teacherFocus ?? ""} onChange={(event) => updateResources({ teacherFocus: event.target.value })} maxLength={500} rows={2} placeholder={t("Optional vocabulary or follow-up questions.")} />
-                  </label>
-                </div>
-                <div className="speaking-builder-card-heading"><div><span className="speaking-card-kicker">{t("Evaluation rubric")}</span><h2>{t("Customize the standard rubric")}</h2></div><span className="speaking-builder-step">{t("Advanced")}</span></div>
-            <p className="speaking-rubric-intro">{draft.rubric.some((criterion) => criterion.enabled && speakingCriterionMax(criterion.id) === 5)
-              ? t("See the scoring guide for the point scale. Insufficient speech is left unscored.")
-              : t("Each enabled criterion is scored from 0 to 4, with conversation evidence. Insufficient speech is left unscored.")}</p>
-            <SpeakingRubricGuide rubric={draft.rubric} />
-            <div className="speaking-rubric-editor-heading">
-              <div>
-                <span className="speaking-card-kicker">{t("Editable rubric")}</span>
-                <p>{t("Keep the skills that matter for this activity. Pronunciation scoring is not included.")}</p>
-              </div>
-              <button
-                type="button"
-                className="speaking-outline-button"
-                disabled={draft.rubric.length >= 10}
-                onClick={() =>
-                  update("rubric", [
-                    ...draft.rubric,
-                    {
-                      id: `custom-${Date.now()}`,
-                      name: "New skill",
-                      description: "What should students show?",
-                      enabled: true,
-                    },
-                  ])
-                }
-              >
-                <Plus size={16} aria-hidden="true" />{t("Add criterion")}</button>
-            </div>
-            <div className="speaking-rubric-editor">
-              {draft.rubric.map((criterion, index) => (
-                <div
-                  className={`speaking-rubric-row${criterion.enabled ? " is-enabled" : ""}`}
-                  key={criterion.id}
-                >
-                  <label className="speaking-rubric-toggle">
-                    <input
-                      type="checkbox"
-                      aria-label={t("Evaluate {value0}", { value0: criterion.name })}
-                      checked={criterion.enabled}
-                      onChange={(event) =>
-                        updateCriterion(index, {
-                          enabled: event.target.checked,
-                        })
-                      }
-                    />
-                    <span>{criterion.enabled ? t("On") : t("Off")}</span>
-                  </label>
-                  <div>
-                    <input
-                      aria-label={t("{value0} name", { value0: criterion.name })}
-                      value={criterion.name}
-                      onChange={(event) =>
-                        updateCriterion(index, { name: event.target.value })
-                      }
-                    />
-                    <textarea
-                      aria-label={t("{value0} description", { value0: criterion.name })}
-                      rows={2}
-                      value={criterion.description}
-                      onChange={(event) =>
-                        updateCriterion(index, {
-                          description: event.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="speaking-icon-button speaking-danger-icon"
-                    onClick={() =>
+                    {SPEAKING_NATIVE_LANGUAGES.map((language) => (
+                      <option key={language} value={language}>
+                        {t(SPEAKING_NATIVE_LANGUAGE_LABELS[language])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>{t("Student identification")}<select
+                    value={draft.identifierMode}
+                    onChange={(event) =>
                       update(
-                        "rubric",
-                        draft.rubric.filter(
-                          (_, candidateIndex) => candidateIndex !== index,
-                        ),
+                        "identifierMode",
+                        event.target.value as SpeakingIdentifierMode,
                       )
                     }
-                    aria-label={t("Remove {value0}", { value0: criterion.name })}
                   >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-            </div>
+                    {SPEAKING_IDENTIFIER_MODES.map((mode) => (
+                      <option key={mode} value={mode}>
+                        {t(SPEAKING_IDENTIFIER_MODE_LABELS[mode])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
-            </details>
-          </section>
-          <section id="speaking-review" className="speaking-builder-card speaking-review-card">
-             <div className="speaking-builder-card-heading"><div><span className="speaking-card-kicker">{t("Review & save")}</span><h2>{draft.title || t("Your Speaking Task")}</h2></div><span className="speaking-builder-step">03</span></div>
-            <p>{draft.scenario}</p><dl className="speaking-review-facts"><div><dt>{t("Mode")}</dt><dd><span className={`speaking-mode-badge speaking-mode-${selectedMode}`}>{t(speakingModeLabel(selectedMode))}</span></dd></div><div className="speaking-review-support-fact"><dt>{t("Student support")}</dt><dd>{t(speakingSupportSummary({ mode: selectedMode, supportSettings: selectedSupportSettings }, t))}</dd></div><div><dt>{t("Speaking time")}</dt><dd>{formatDuration(draft.durationSeconds)}</dd></div><div><dt>{t("Student identification")}</dt><dd>{t(SPEAKING_IDENTIFIER_MODE_LABELS[draft.identifierMode])}</dd></div><div><dt>{t("Evaluation")}</dt><dd>{draft.rubric.filter((criterion) => criterion.enabled).length}{" "}{draft.rubric.some((criterion) => criterion.enabled && speakingCriterionMax(criterion.id) === 5)
-              ? t("criteria · {value0} points total", { value0: draft.rubric.filter((criterion) => criterion.enabled).reduce((total, criterion) => total + speakingCriterionMax(criterion.id), 0) })
-              : t("criteria · 4 points each")}</dd></div></dl>
-            <p>{t("Save this reusable task. On the next screen, launch a session to get your class code.")}</p>
-          </section>
+              <details id="speaking-support" className="speaking-advanced-settings">
+                <summary>{t("Student support")}</summary>
+                <fieldset className="speaking-support-picker">
+                  <legend className="sr-only">{t("Student support")}</legend>
+                  <div className="speaking-support-option-list">
+                    {SPEAKING_SUPPORT_OPTIONS.map(({ key, label }) => (
+                      <label key={key}>
+                        <input type="checkbox" checked={selectedSupportSettings[key]} onChange={(event) => updateSupportSetting(key, event.target.checked)} />
+                        {t(label)}
+                      </label>
+                    ))}
+                  </div>
+                  <button type="button" className="speaking-text-button" onClick={applyRecommendedSupport}>{t("Use recommended settings")}</button>
+                </fieldset>
+              </details>
+              <details id="speaking-language" className="speaking-advanced-settings">
+                <summary>{t("Materials")}</summary>
+                <div className="speaking-advanced-content">
+                  <section className="speaking-context-editor speaking-span-2" aria-labelledby="speaking-context-editor-title">
+                    <input
+                      ref={contextImageInputRef}
+                      className="speaking-visually-hidden-file-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.currentTarget.value = "";
+                        if (file) void uploadContextImage(file);
+                      }}
+                    />
+                    <div className="speaking-resource-editor-heading">
+                      <div>
+                        <h3 id="speaking-context-editor-title">{t("Context image")}</h3>
+                      </div>
+                    </div>
+                    {contextDraft ? (
+                      <>
+                        <div className="speaking-context-editor-preview">
+                          {contextDraft.imageUrl ? <img src={contextDraft.imageUrl} alt={contextDraft.alt ?? t("Context image preview")} loading="lazy" /> : <div className="speaking-context-editor-empty">{t("No image uploaded yet.")}</div>}
+                          <strong>{contextDraft.title || t("Context image")}</strong>
+                        </div>
+                        <div className="speaking-context-editor-actions">
+                          <button type="button" className="speaking-outline-button" onClick={() => contextImageInputRef.current?.click()} disabled={uploadingContextImage}>
+                            {uploadingContextImage ? <LoaderCircle size={16} className="speaking-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+                            {uploadingContextImage ? t("Uploading…") : t("Replace image")}
+                          </button>
+                          <button type="button" className="speaking-text-button speaking-context-remove" onClick={() => void removeContext()} disabled={uploadingContextImage}>{t("Remove image")}</button>
+                        </div>
+                        <label className="speaking-context-instruction">{t("Student instruction")}{" "}<small>{t("(optional)")}</small>
+                          <textarea rows={2} value={contextDraft.description ?? ""} onChange={(event) => updateContext({ description: event.target.value || undefined })} placeholder={t("Use the menu to choose what you want to order.")} />
+                        </label>
+                      </>
+                    ) : (
+                      <div className="speaking-context-editor-empty-state">
+                        <button type="button" className="speaking-outline-button" onClick={() => contextImageInputRef.current?.click()} disabled={uploadingContextImage}>
+                          {uploadingContextImage ? <LoaderCircle size={16} className="speaking-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+                          {uploadingContextImage ? t("Uploading…") : t("Add image")}
+                        </button>
+                      </div>
+                    )}
+                      {contextDraft && (
+                        <details className="speaking-context-advanced">
+                          <summary>{t("Advanced image details")}</summary>
+                          <div className="speaking-context-editor-fields">
+                            <label>{t("Context title")}<input value={contextDraft.title ?? ""} onChange={(event) => updateContext({ title: event.target.value || undefined })} placeholder={t("Museum map")} /></label>
+                            <label>{t("Context type")}<select value={contextDraft.type ?? "photo"} onChange={(event) => updateContext({ type: event.target.value as SpeakingContext["type"] })}>{SPEAKING_CONTEXT_TYPES.map((type) => <option key={type} value={type}>{t(type)}</option>)}</select></label>
+                            <label className="speaking-span-2">{t("Alt text")}<textarea rows={2} value={contextDraft.alt ?? ""} onChange={(event) => updateContext({ alt: event.target.value || undefined })} placeholder={t("A simple map showing the nearby museum")} /></label>
+                          </div>
+                        </details>
+                      )}
+                    {contextImageError && <p className="speaking-error" role="alert">{contextImageError}</p>}
+                  </section>
+                  <strong>{t("Target expressions")}</strong>
+                  <div className="speaking-expression-editor">
+                    {draft.targetExpressions.map((expression, index) => (
+                      <div
+                        className="speaking-expression-chip"
+                        key={expressionId(index)}
+                      >
+                        <MessageCircle size={16} aria-hidden="true" />
+                        <input
+                          maxLength={SPEAKING_LIMITS.expression}
+                          value={expression}
+                          aria-label={t("Target expression {value0}", { value0: index + 1 })}
+                          onChange={(event) =>
+                            update(
+                              "targetExpressions",
+                              draft.targetExpressions.map((item, candidateIndex) =>
+                                candidateIndex === index ? event.target.value : item,
+                              ),
+                            )
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            expressionIds.current.splice(index, 1);
+                            update("targetExpressions", draft.targetExpressions.filter((_, candidateIndex) => candidateIndex !== index));
+                          }}
+                          aria-label={t("Remove {value0}", { value0: expression })}
+                        >
+                          <X size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                    <div className="speaking-add-expression">
+                      <input
+                        maxLength={SPEAKING_LIMITS.expression}
+                        value={newExpression}
+                        aria-label={t("New target expression")}
+                        onChange={(event) => { isDirtyRef.current = true; setFormError(""); setNewExpression(event.target.value); }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            addExpression();
+                          }
+                        }}
+                        placeholder={t("Add an expression")}
+                      />
+                      <button
+                        type="button"
+                        className="speaking-outline-button"
+                        onClick={addExpression}
+                      >
+                        <Plus size={16} aria-hidden="true" />{t("Add")}</button>
+                    </div>
+                  </div>
+                </div>
+              </details>
+              <details id="speaking-guidance" className="speaking-advanced-settings">
+                <summary>{t("Conversation")}</summary>
+                <div className="speaking-advanced-content">
+                  <div className="speaking-resource-editor">
+                    <div className="speaking-resource-grid">
+                      <label>{t("Opening line")}<input value={resourceDraft.openingLine} onChange={(event) => updateResources({ openingLine: event.target.value })} />
+                      </label>
+                      <label>{t("Speaking partner context")}<textarea rows={2} value={resourceDraft.aiContext ?? ""} onChange={(event) => updateResources({ aiContext: event.target.value || undefined })} />
+                      </label>
+                      <label>{t("Possible complication")}<textarea rows={2} value={resourceDraft.possibleComplication ?? ""} onChange={(event) => updateResources({ possibleComplication: event.target.value || undefined })} />
+                      </label>
+                      <label>{t("Success conditions")}{" "}<small>{t("(one per line)")}</small>
+                        <textarea rows={3} value={resourceDraft.successConditions.join("\n")} onChange={(event) => updateResources({ successConditions: event.target.value.split(/\r?\n/u) })} placeholder={t("Leave blank to use the Student goal.")} />
+                      </label>
+                      <label className="speaking-span-2">{t("Suggested steps")}{" "}<small>{t("(one per line)")}</small>
+                        <textarea rows={4} value={resourceDraft.suggestedSteps.join("\n")} onChange={(event) => updateResources({ suggestedSteps: event.target.value.split(/\r?\n/u) })} />
+                      </label>
+                      <label>{t("Useful vocabulary")}{" "}<small>{t("(one per line)")}</small>
+                        <textarea rows={4} value={resourceDraft.usefulVocabulary.join("\n")} onChange={(event) => updateResources({ usefulVocabulary: event.target.value.split(/\r?\n/u) })} />
+                      </label>
+                      <label className="speaking-span-2">{t("Example dialogue")}
+                        <textarea aria-label={t("Example dialogue")} rows={6} maxLength={2400} value={resourceDraft.exampleDialogue ?? ""} onChange={(event) => updateResources({ exampleDialogue: event.target.value || undefined })} placeholder={t("You: ...\nPartner: ...")} />
+                      </label>
+                      <label>{t("Reference material")}{" "}<small>{t("(one item per line: label | detail)")}</small>
+                        <textarea rows={4} value={resourceDraft.referenceItems.map((item) => item.detail !== undefined ? `${item.label}|${item.detail}` : item.label).join("\n")} onChange={(event) => updateResources({ referenceItems: event.target.value.split(/\r?\n/u).map((line) => { const [label, ...detail] = line.split("|"); return { label: label ?? "", ...(detail.length ? { detail: detail.join("|") } : {}) }; }) })} />
+                      </label>
+                    </div>
+                  </div>
+                  <div className="speaking-advanced-grid">
+                    <label>{t("Task category")}<select value={resourceDraft.category ?? SPEAKING_CATEGORIES[0]} onChange={(event) => updateResources({ category: event.target.value })}>
+                        {SPEAKING_CATEGORIES.map((item) => <option key={item} value={item}>{t(item)}</option>)}
+                      </select>
+                    </label>
+                    <label>{t("Additional focus or class content")}<textarea value={resourceDraft.teacherFocus ?? ""} onChange={(event) => updateResources({ teacherFocus: event.target.value })} maxLength={500} rows={2} placeholder={t("Optional vocabulary or follow-up questions.")} />
+                    </label>
+                  </div>
+                </div>
+              </details>
+              <details id="speaking-rubric" className="speaking-advanced-settings">
+                <summary>{t("Evaluation rubric")}</summary>
+                <div className="speaking-advanced-content">
+                  <SpeakingRubricGuide rubric={draft.rubric} />
+                  <div className="speaking-rubric-editor-heading">
+                    <button
+                      type="button"
+                      className="speaking-outline-button"
+                      disabled={draft.rubric.length >= 10}
+                      onClick={() =>
+                        update("rubric", [
+                          ...draft.rubric,
+                          {
+                            id: `custom-${Date.now()}`,
+                            name: "New skill",
+                            description: "What should students show?",
+                            enabled: true,
+                          },
+                        ])
+                      }
+                    >
+                      <Plus size={16} aria-hidden="true" />{t("Add criterion")}</button>
+                  </div>
+                  <div className="speaking-rubric-editor">
+                    {draft.rubric.map((criterion, index) => (
+                      <div
+                        className={`speaking-rubric-row${criterion.enabled ? " is-enabled" : ""}`}
+                        key={criterion.id}
+                      >
+                        <label className="speaking-rubric-toggle">
+                          <input
+                            type="checkbox"
+                            aria-label={t("Evaluate {value0}", { value0: criterion.name })}
+                            checked={criterion.enabled}
+                            onChange={(event) =>
+                              updateCriterion(index, {
+                                enabled: event.target.checked,
+                              })
+                            }
+                          />
+                          <span>{criterion.enabled ? t("On") : t("Off")}</span>
+                        </label>
+                        <div>
+                          <input
+                            aria-label={t("{value0} name", { value0: criterion.name })}
+                            value={criterion.name}
+                            onChange={(event) =>
+                              updateCriterion(index, { name: event.target.value })
+                            }
+                          />
+                          <textarea
+                            aria-label={t("{value0} description", { value0: criterion.name })}
+                            rows={2}
+                            value={criterion.description}
+                            onChange={(event) =>
+                              updateCriterion(index, {
+                                description: event.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          className="speaking-icon-button speaking-danger-icon"
+                          onClick={() =>
+                            update(
+                              "rubric",
+                              draft.rubric.filter(
+                                (_, candidateIndex) => candidateIndex !== index,
+                              ),
+                            )
+                          }
+                          aria-label={t("Remove {value0}", { value0: criterion.name })}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </details>
+            </div>
+          </details>
           {formError && (
-            <p className="speaking-error speaking-builder-error" role="alert">
-              {formError}
+            <p ref={errorRef} tabIndex={-1} className="speaking-error speaking-builder-error" role="alert">
+              {t(formError)}
             </p>
           )}
           <div className="speaking-builder-footer">
-            <p>
-              <ShieldIcon />
-              <span>{t("Activities are saved to your teacher workspace. Classroom join codes are created only when you launch a session.")}</span>
-            </p>
-            <button
-              type="submit"
-              className="speaking-primary-button"
-              disabled={saving}
-            >
-              <Check size={17} aria-hidden="true" />
-              {editing ? t("Save changes") : t("Create task")}
-            </button>
+            <div className="speaking-save-actions">
+              <button type="submit" className={standardEnabled && !editing ? "speaking-outline-button" : "speaking-primary-button"} disabled={saving || uploadingContextImage}>
+                {editing ? t("Save changes") : standardEnabled ? t("Save only") : t("Create task")}
+              </button>
+              {!editing && standardEnabled && <button type="submit" value="launch" className="speaking-primary-button" disabled={saving || uploadingContextImage}>
+                {saving ? <LoaderCircle size={17} className="speaking-spin" aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
+                {ja ? "保存して参加コードを発行" : "Save & get join code"}
+              </button>}
+            </div>
           </div>
         </form>
       </main>
@@ -1628,6 +1456,17 @@ function SpeakingActivityPage({
     return <SpeakingCreatePage navigate={navigate} activityId={activityId} />;
   return (
     <SpeakingActivityDetailPage navigate={navigate} activityId={activityId} />
+  );
+}
+
+function SessionInstructions({ code, children }: { code?: string; children: ReactNode }) {
+  const { t } = useSiteTranslation();
+  if (!code) return <>{children}</>;
+  return (
+    <details className="speaking-session-instructions">
+      <summary>{t("Join instructions · {value0}", { value0: code })}</summary>
+      {children}
+    </details>
   );
 }
 
@@ -1759,7 +1598,8 @@ function SpeakingActivityDetailPage({
     try {
       await action();
       await load();
-      if (latest) await loadRoster(latest.id);
+      // Changing sessions starts a fresh poll. Never overwrite it with the previous roster.
+      if (latest && shareable) await loadRoster(latest.id);
     } catch (actionError) {
       setError(
         getErrorMessage(
@@ -1803,21 +1643,13 @@ function SpeakingActivityDetailPage({
             onClick={() => navigate(fromReadAloud ? "/speak/teacher/read-aloud" : "/speak/teacher")}
           >
             <ArrowLeft size={16} aria-hidden="true" />{fromReadAloud ? (language === "ja" ? "音読チェックに戻る" : "Back to Read Aloud") : t("All activities")}</button>
+          {!latest && new URLSearchParams(window.location.search).get("launch") === "unconfirmed" &&
+            <p role="alert" className="speaking-error">{language === "ja" ? "課題を保存しました。参加コードを発行できませんでした。もう一度開始してください。" : "Task saved. Try launching again."}</p>}
           <div className="speaking-share-header">
             <div>
-              <span className="speaking-eyebrow">
-                <Check size={15} aria-hidden="true" />{" "}
-                {latest ? t("Classroom session") : t("Reusable activity")}
-              </span>
               <h1>{activity.title}</h1>
               <p>{activity.scenario}</p>
-              <div className="speaking-activity-mode-summary"><span className={`speaking-mode-badge speaking-mode-${activity.mode}`}>{t(speakingModeLabel(activity.mode))}</span><span>{t(speakingSupportSummary(activity, t))}</span></div>
             </div>
-            {(latest || !hasLaunchModes || canLaunch) && <span
-              className={`speaking-status-pill speaking-status-${latest?.status ?? "ready"}`}
-            >
-              {latest ? t(latest.status) : t("Ready to launch")}
-            </span>}
           </div>
           {error && (
             <p className="speaking-error" role="alert">
@@ -1877,137 +1709,109 @@ function SpeakingActivityDetailPage({
             >
               <Trophy size={17} aria-hidden="true" />{t("View results")}</button>
           </div>}
-          <details className="speaking-session-instructions" open={!shareable || latest?.status === "ready"}>
-          <summary>{shareable ? t("Join instructions · {value0}", { value0: latest!.joinCode }) : t("Launch a classroom session")}</summary>
-          <div className="speaking-share-grid">
-            <section className={`speaking-share-card speaking-share-code-card${!shareable && hasLaunchModes ? " speaking-launch-config" : ""}`}>
-              {shareable ? (
-                <>
-                  <div>
-                    <span className="speaking-card-kicker">{t("参加コード / QRコード")}</span>
-                    <h2>
-                      {latest!.status === "ready"
-                        ? t("Students are joining")
-                        : latest!.status === "paused" ? t("Speaking Task paused") : t("Speaking Task running")}
-                    </h2>
-                    <p>{t("Scan the QR code or enter this short code at")}{" "}
-                      <strong>{t("/speak/join")}</strong>.
-                    </p>
-                  </div>
-                  <div className="speaking-share-visual">
-                    <QRCodeSVG
-                      value={shareUrl}
-                      size={172}
-                      bgColor="#ffffff"
-                      fgColor="#12214b"
-                      level="M"
-                    />
-                    <div className="speaking-join-code-block">
-                      <small>{t("Session code")}</small>
-                      <strong>{latest!.joinCode}</strong>
+          <SessionInstructions code={shareable && latest?.status !== "ready" ? latest?.joinCode : undefined}>
+            <div className="speaking-share-grid">
+              <section className={`speaking-share-card speaking-share-code-card${!shareable && hasLaunchModes ? " speaking-launch-config" : ""}`}>
+                {shareable ? (
+                  <>
+                    <div>
+                      <h2>{t("Join at")} /speak/join</h2>
+                      <p>{t("Scan the QR code or enter the code.")}</p>
+                    </div>
+                    <div className="speaking-share-visual">
+                      <QRCodeSVG
+                        value={shareUrl}
+                        size={172}
+                        bgColor="#ffffff"
+                        fgColor="#12214b"
+                        level="M"
+                      />
+                      <div className="speaking-join-code-block">
+                        <small>{t("Session code")}</small>
+                        <strong>{latest!.joinCode}</strong>
+                      </div>
+                    </div>
+                    {copyError && <p className="speaking-error" role="alert">{t(copyError)}</p>}
+                    <div className="speaking-share-link">
+                      <input aria-label={t("Student join link")} value={shareUrl} readOnly onFocus={(event) => event.currentTarget.select()} />
                       <button
+                        className="speaking-outline-button"
                         type="button"
                         onClick={copyShareUrl}
-                        aria-label={t("Copy join URL")}
                       >
-                        {copied ? (
-                          <Check size={18} aria-hidden="true" />
-                        ) : (
-                          <Copy size={18} aria-hidden="true" />
-                        )}
+                        {copied ? t("Copied") : t("Copy link")}
                       </button>
                     </div>
-                  </div>
-                  {copyError && <p className="speaking-error" role="alert">{t(copyError)}</p>}
-                  <div className="speaking-share-link">
-                    <input aria-label={t("Student join link")} value={shareUrl} readOnly onFocus={(event) => event.currentTarget.select()} />
+                  </>
+                ) : (
+                  <>
+                    <div className={hasLaunchModes ? "speaking-launch-fields" : undefined}>
+                      {!hasLaunchModes && <p>{t("Launch to get a join code.")}</p>}
+                      {hasLaunchModes && <fieldset disabled={working} className="speaking-launch-modes">
+                        <legend>{language === "ja" ? "課題の種類" : "Session type"}</legend>
+                        <div>
+                          {!independentOnly && <label><input type="radio" name="speaking-launch-mode" checked={selectedMode === "standard"} onChange={() => changeLaunchMode("standard")} /><span>{language === "ja" ? "会話" : "Conversation"}</span></label>}
+                          {structuredEnabled && <label><input type="radio" name="speaking-launch-mode" checked={useStructured} onChange={() => changeLaunchMode("structured")} /><span>{language === "ja" ? "分岐する会話" : "Adaptive conversation"}</span></label>}
+                          {readingEnabled && <label><input type="radio" name="speaking-launch-mode" checked={readingMode} onChange={() => changeLaunchMode("reading")} /><span>{language === "ja" ? "音読チェック" : "Read Aloud"}</span></label>}
+                        </div>
+                      </fieldset>}
+                      {readingEnabled && (readingMode || keepReadingDraft) && <div hidden={!readingMode}>
+                        <SpeakingReadingSetup onChange={setReadingSelection} disabled={working || !readingMode} />
+                      </div>}
+                      {!hasLaunchModes && structuredEnabled && <label>
+                        <input type="checkbox" checked={useStructured} disabled={working || independentOnly} onChange={(event) => setStructuredSelected(event.target.checked)} />
+                        {" "}{t("Structured conversation (experimental)")}
+                      </label>}
+                      {useStructured && adaptiveEnabled && <SpeakingAdaptiveEditor activityId={activity.id} disabled={working} plan={adaptivePlan} setPlan={setAdaptivePlan} />}
+                      {useStructured && !adaptiveEnabled && <label>{t("Questions and objectives")}
+                        <textarea rows={4} maxLength={4000} value={structuredScript} onChange={(event) => setStructuredScript(event.target.value)} aria-describedby="structured-script-help" />
+                        <small id="structured-script-help">{t("Leave blank to reuse the activity opening and default follow-ups. For each custom step, enter question | objective | concept cues separated by commas | optional follow-up. Use @question in the cues field to invite a student question.")}</small>
+                      </label>}
+                      {!readingMode && localSpeechEnabled && !useStructured && <label className={hasLaunchModes ? "speaking-reading-check" : undefined}>
+                        <input type="checkbox" checked={localTranscription} disabled={working} onChange={(event) => setLocalTranscription(event.target.checked)} />
+                        {" "}{t("Use on-device speech recognition (pilot)")}
+                      </label>}
+                      {!readingMode && localSpeechEnabled && !useStructured && localTranscription && <p>{t("Share the join code before class so students can prepare. Confirm that the configured conversation and evaluation service is permitted for this class. Results are provisional.")}</p>}
+                    </div>
+                    <div className={hasLaunchModes ? "speaking-launch-footer" : "speaking-launch-legacy-action"}>
+                    {hasLaunchModes && <p role="status">{readingMode && !readingSelection
+                      ? (language === "ja" ? "英文を選び、配点の合計を100%にしてください。" : "Choose a passage and make sure the rubric totals 100%.")
+                      : !adaptiveValid
+                        ? (language === "ja" ? "各質問の質問文・目標と、終了条件を確認してください。" : "Check each question, its objective and the session limits.")
+                        : (language === "ja" ? "開始すると、生徒用の参加コードが発行されます。" : "Launching creates the student join code.")}</p>}
                     <button
-                      className="speaking-outline-button"
                       type="button"
-                      onClick={copyShareUrl}
+                      className="speaking-primary-button"
+                      disabled={working || !canLaunch}
+                      onClick={() =>
+                        void run(async () => {
+                          const steps = structuredScript.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean).map((line): SpeakingStructuredPlan["steps"][number] => {
+                            const [question, objective, cues = "", followUp] = line.split("|").map((field) => field.trim());
+                            return { question, objective, concepts: cues === "@question" ? [] : cues.split(",").map((cue) => cue.trim()).filter(Boolean), kind: cues === "@question" ? "question" : "answer", ...(followUp ? { followUp } : {}) };
+                          });
+                          await speakingApi.launchSession(activity.id, undefined, !readingMode && !useStructured && localSpeechEnabled && localTranscription,
+                            useStructured ? (adaptiveEnabled ? adaptivePlan : steps.length ? { steps } : {}) : undefined,
+                            readingMode ? readingSelection : undefined);
+                          setLocalTranscription(false);
+                          if (readingMode) {
+                            setKeepReadingDraft(false);
+                            setReadingSelection(undefined);
+                          }
+                          // A new classroom run must replace any historical session selection.
+                          const url = new URL(window.location.href);
+                          url.searchParams.delete("sessionId");
+                          url.searchParams.delete("launch");
+                          window.history.replaceState({}, "", url);
+                        })
+                      }
                     >
-                      {copied ? t("Copied") : t("Copy link")}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className={hasLaunchModes ? "speaking-launch-fields" : undefined}>
-                    {!hasLaunchModes && <span className="speaking-card-kicker">
-                      {latest
-                        ? t("Launch a new classroom run")
-                        : t("Launch a classroom run")}
-                    </span>}
-                    <h2>
-                      {hasLaunchModes ? (language === "ja" ? "クラスの課題を設定" : "Set up your session") : latest
-                        ? t("Ready for another class?")
-                        : t("Ready when you are")}
-                    </h2>
-                    {!hasLaunchModes && <p>{t("Launching creates a new secure session code. This activity itself stays reusable.")}</p>}
-                    {hasLaunchModes && <fieldset disabled={working} className="speaking-launch-modes">
-                      <legend>{language === "ja" ? "課題の種類" : "Session type"}</legend>
-                      <div>
-                        {!independentOnly && <label><input type="radio" name="speaking-launch-mode" checked={selectedMode === "standard"} onChange={() => changeLaunchMode("standard")} /><span>{language === "ja" ? "会話" : "Conversation"}</span></label>}
-                        {structuredEnabled && <label><input type="radio" name="speaking-launch-mode" checked={useStructured} onChange={() => changeLaunchMode("structured")} /><span>{language === "ja" ? "分岐する会話" : "Adaptive conversation"}</span></label>}
-                        {readingEnabled && <label><input type="radio" name="speaking-launch-mode" checked={readingMode} onChange={() => changeLaunchMode("reading")} /><span>{language === "ja" ? "音読チェック" : "Read Aloud"}</span></label>}
-                      </div>
-                    </fieldset>}
-                    {readingEnabled && (readingMode || keepReadingDraft) && <div hidden={!readingMode}>
-                      <SpeakingReadingSetup onChange={setReadingSelection} disabled={working || !readingMode} />
-                    </div>}
-                    {!hasLaunchModes && structuredEnabled && <label>
-                      <input type="checkbox" checked={useStructured} disabled={working || independentOnly} onChange={(event) => setStructuredSelected(event.target.checked)} />
-                      {" "}{t("Structured conversation (experimental)")}
-                    </label>}
-                    {useStructured && adaptiveEnabled && <SpeakingAdaptiveEditor activityId={activity.id} disabled={working} plan={adaptivePlan} setPlan={setAdaptivePlan} />}
-                    {useStructured && !adaptiveEnabled && <label>{t("Questions and objectives")}
-                      <textarea rows={4} maxLength={4000} value={structuredScript} onChange={(event) => setStructuredScript(event.target.value)} aria-describedby="structured-script-help" />
-                      <small id="structured-script-help">{t("Leave blank to reuse the activity opening and default follow-ups. For each custom step, enter question | objective | concept cues separated by commas | optional follow-up. Use @question in the cues field to invite a student question.")}</small>
-                    </label>}
-                    {!readingMode && localSpeechEnabled && !useStructured && <label className={hasLaunchModes ? "speaking-reading-check" : undefined}>
-                      <input type="checkbox" checked={localTranscription} disabled={working} onChange={(event) => setLocalTranscription(event.target.checked)} />
-                      {" "}{t("Use on-device speech recognition (pilot)")}
-                    </label>}
-                    {!readingMode && localSpeechEnabled && !useStructured && localTranscription && <p>{t("Share the join code before class so students can prepare. Confirm that the configured conversation and evaluation service is permitted for this class. Results are provisional.")}</p>}
-                  </div>
-                  <div className={hasLaunchModes ? "speaking-launch-footer" : "speaking-launch-legacy-action"}>
-                  {hasLaunchModes && <p role="status">{readingMode && !readingSelection
-                    ? (language === "ja" ? "英文を選び、配点の合計を100%にしてください。" : "Choose a passage and make sure the rubric totals 100%.")
-                    : !adaptiveValid
-                      ? (language === "ja" ? "各質問の質問文・目標と、終了条件を確認してください。" : "Check each question, its objective and the session limits.")
-                      : (language === "ja" ? "開始すると、生徒用の参加コードが発行されます。" : "Launching creates the student join code.")}</p>}
-                  <button
-                    type="button"
-                    className="speaking-primary-button"
-                    disabled={working || !canLaunch}
-                    onClick={() =>
-                      void run(async () => {
-                        const steps = structuredScript.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean).map((line): SpeakingStructuredPlan["steps"][number] => {
-                          const [question, objective, cues = "", followUp] = line.split("|").map((field) => field.trim());
-                          return { question, objective, concepts: cues === "@question" ? [] : cues.split(",").map((cue) => cue.trim()).filter(Boolean), kind: cues === "@question" ? "question" : "answer", ...(followUp ? { followUp } : {}) };
-                        });
-                        await speakingApi.launchSession(activity.id, undefined, !readingMode && !useStructured && localSpeechEnabled && localTranscription,
-                          useStructured ? (adaptiveEnabled ? adaptivePlan : steps.length ? { steps } : {}) : undefined,
-                          readingMode ? readingSelection : undefined);
-                        setLocalTranscription(false);
-                        if (readingMode) {
-                          setKeepReadingDraft(false);
-                          setReadingSelection(undefined);
-                        }
-                        // A new classroom run must replace any historical session selection.
-                        const url = new URL(window.location.href);
-                        url.searchParams.delete("sessionId");
-                        window.history.replaceState({}, "", url);
-                      })
-                    }
-                  >
-                    <Play size={17} aria-hidden="true" />{t("Launch session")}</button>
-                  </div>
-                </>
-              )}
-            </section>
-          </div>
-          </details>
+                      <Play size={17} aria-hidden="true" />{t("Launch session")}</button>
+                    </div>
+                  </>
+                )}
+              </section>
+            </div>
+          </SessionInstructions>
           {latest && (
             <SpeakingRosterCard
               roster={roster}
@@ -2019,24 +1823,21 @@ function SpeakingActivityDetailPage({
               onFilter={setRosterFilter}
             />
           )}
-            {!latest && <section className="speaking-share-card"><span className="speaking-card-kicker">{t("Your next steps")}</span><h2>{t("Bring your class together")}</h2><ol className="speaking-launch-steps"><li>{t("Launch a session to get a join code.")}</li><li>{t("Share the code and wait for students to join.")}</li><li>{t("Start the session when everyone is ready.")}</li></ol></section>}
-
           <details className="speaking-setup-details">
-            <summary>{t("Activity setup")}{" "}<span>{t("Roles, target English and settings")}</span></summary>
+            <summary>{t("Task details")}<span>{t(speakingModeLabel(activity.mode))} · {formatDuration(activity.durationSeconds)}</span></summary>
             <section className="speaking-share-card">
               <div className="speaking-share-card-heading">
-                <span className="speaking-card-kicker">{t("Activity setup")}</span>
                 <button
                   type="button"
-                  className="speaking-icon-button"
+                  className="speaking-text-button"
                   onClick={() =>
                     navigate(`/speak/teacher/activity/${activity.id}/edit`)
                   }
                   aria-label={t("Edit activity")}
                 >
-                  <Pencil size={16} aria-hidden="true" />
+                  <Pencil size={16} aria-hidden="true" />{t("Edit activity")}
                 </button>
-                <span className="speaking-edit-label">{t("Edit Activity")}</span>
+
               </div>
               <dl className="speaking-activity-facts">
                 <div>
@@ -2056,8 +1857,8 @@ function SpeakingActivityDetailPage({
                   <dd>{resourceDetails.communicationSkills.length ? resourceDetails.communicationSkills.join(", ") : t("Conversation skills")}</dd>
                 </div>
                 <div>
-                  <dt>{t("Speaking time")}</dt>
-                  <dd>{formatDuration(activity.durationSeconds)}</dd>
+                  <dt>{t("Student support")}</dt>
+                  <dd>{speakingSupportSummary(activity, t)}</dd>
                 </div>
                 <div>
                   <dt>{t("Feedback")}</dt>
@@ -2066,14 +1867,14 @@ function SpeakingActivityDetailPage({
                   </dd>
                 </div>
               </dl>
-              <div className="speaking-share-targets">
+              {activity.targetExpressions.length > 0 && <div className="speaking-share-targets">
                 <span>{t("Target English")}</span>
                 <div>
                   {activity.targetExpressions.map((expression) => (
                     <span key={expression}>{expression}</span>
                   ))}
                 </div>
-              </div>
+              </div>}
             </section>
           </details>
           {sessions.length > 1 && (
@@ -2165,14 +1966,14 @@ function SpeakingRosterCard({
     <section className="speaking-roster-card" aria-labelledby="speaking-roster-title">
       <div className="speaking-roster-heading">
         <div>
-          <span className="speaking-card-kicker">{t("Live classroom")}</span>
           <h2 id="speaking-roster-title">{t("Class monitor")}</h2>
-          <p>{roster ? t("{value0} students joined · Private teacher view", { value0: roster.items.length }) : t("The roster will update as students join.")}</p>
+          {roster && roster.items.length > 0 && <p>{t("{value0} students joined · Private teacher view", { value0: roster.items.length })}</p>}
         </div>
         <span className={`speaking-status-pill speaking-status-${roster?.session.status ?? "ready"}`}>
           {t(roster?.session.status ?? "loading")}
         </span>
       </div>
+      {Boolean(roster?.items.length) && <>
       {readiness && <div className="speaking-roster-counts" aria-label={t("On-device preparation summary")}>
         {readiness.map(({ label, count }) => <span className="speaking-roster-count" key={label}><strong>{count}</strong> <span>{t(label)}</span></span>)}
       </div>}
@@ -2207,6 +2008,7 @@ function SpeakingRosterCard({
         </label>
         <span className="speaking-roster-refreshing" role="status">{loading ? t("Updating…") : error ? t("Updates interrupted") : t("Refreshes every 5 seconds")}</span>
       </div>
+      </>}
       {error && <p className="speaking-error" role="alert">{t(error)} {roster ? t("Showing the last received roster; updates will retry automatically.") : t("Retrying automatically.")}</p>}
       {!roster && error ? null : !roster && loading ? (
         <p className="speaking-roster-empty">{t("Loading live roster…")}</p>
@@ -2228,7 +2030,7 @@ function SpeakingRosterCard({
           })}
         </div>
       ) : (
-        <p className="speaking-roster-empty">{roster?.items.length ? t("No students match this view. Clear the search or select All statuses.") : t("Waiting for your class. Share the QR or code to invite students.")}</p>
+        <p className="speaking-roster-empty">{roster?.items.length ? t("No students match this view. Clear the search or select All statuses.") : t("Waiting for students…")}</p>
       )}
     </section>
   );

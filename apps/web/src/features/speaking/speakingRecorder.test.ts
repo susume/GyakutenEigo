@@ -15,13 +15,16 @@ test("Speaking recorder constructs MediaRecorder with the selected MIME type", (
     static isTypeSupported(mimeType: string) { return mimeType === "audio/webm;codecs=opus"; }
     readonly mimeType = "audio/webm;codecs=opus";
     state = "inactive";
-    constructor(readonly stream: MediaStream, readonly options?: { mimeType?: string }) {}
+    constructor(readonly stream: MediaStream, readonly options?: MediaRecorderOptions) {}
   }
   runtime.MediaRecorder = FakeMediaRecorder;
   try {
     const result = createSpeakingAudioRecorder({} as MediaStream);
     assert.equal(result.mimeType, "audio/webm;codecs=opus");
     assert.equal(result.recorder.options?.mimeType, "audio/webm;codecs=opus");
+    assert.equal(result.recorder.options?.audioBitsPerSecond, undefined);
+    const upload = createSpeakingAudioRecorder({} as MediaStream, true);
+    assert.equal(upload.recorder.options?.audioBitsPerSecond, 32_000);
   } finally {
     if (original === undefined) delete runtime.MediaRecorder;
     else runtime.MediaRecorder = original;

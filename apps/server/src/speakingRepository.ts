@@ -161,6 +161,8 @@ export interface SpeakingRepository {
     expiresAt: string;
   }): Promise<SpeakingSession>;
   getSession(id: string): Promise<SpeakingSessionAccess | undefined>;
+  /** Refresh runtime state after an authorized read without fetching the activity and rubric again. */
+  getSessionState(id: string): Promise<SpeakingSession | undefined>;
   findJoinableSession(joinCode: string, now: string): Promise<SpeakingSessionAccess | undefined>;
   listSessions(activityId: string, teacherId: string): Promise<SpeakingSession[]>;
   createParticipant(input: {
@@ -675,6 +677,11 @@ export class InMemorySpeakingRepository implements SpeakingRepository {
     const review = newReadingReview(input, now);
     this.state.readingReviews.set(participantId, [...history, review]);
     return structuredClone(review);
+  }
+
+  async getSessionState(id: string) {
+    const session = this.state.sessions.get(id);
+    return session ? cloneSession(session) : undefined;
   }
 
   async getSession(id: string) {
@@ -1568,6 +1575,11 @@ export class PrismaSpeakingRepository implements SpeakingRepository {
     return inserted.count ? { revision, createdAt, ...reviewJson } : undefined;
   }
 
+  async getSessionState(id: string) {
+    const row = await this.prisma.speakingSession.findUnique({ where: { id }, omit: { activitySnapshotJson: true } });
+    return row ? toSession(row) : undefined;
+  }
+
   async getSession(id: string) {
     const row = await this.prisma.speakingSession.findUnique({ where: { id }, include: sessionInclude });
     return row ? this.sessionAccess(row) : undefined;
@@ -1771,6 +1783,7 @@ export class PrismaSpeakingRepository implements SpeakingRepository {
     }
     await this.prisma.speakingSession.update({
       where: { id: input.sessionId ?? row.sessionId },
+      select: { revision: true },
       data: { revision: { increment: 1 } }
     });
     return toTurn(row);

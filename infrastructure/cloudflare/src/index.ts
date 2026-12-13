@@ -4,10 +4,9 @@ export interface CloudflareProxyEnv {
 
 export const SOCKET_IO_PROXY_PATH = "/socket.io/";
 const API_PROXY_TIMEOUT_MS = 25_000;
-// One turn may spend up to 15s transcribing + 12s generating, plus the
-// bounded provider queue and persistence overhead. Finish/evaluation is
-// intentionally asynchronous and stays on the normal API budget.
-const SPEAKING_TURN_PROXY_TIMEOUT_MS = 45_000;
+// Allow a classroom burst to queue before transcription and reply generation.
+// Keep the proxy deadline below the student's 65s browser timeout.
+const SPEAKING_TURN_PROXY_TIMEOUT_MS = 60_000;
 // Engine.IO's default heartbeat can hold a polling request for roughly
 // 45 seconds (25s ping interval + 20s ping timeout).
 const SOCKET_IO_PROXY_TIMEOUT_MS = 60_000;

@@ -81,8 +81,6 @@ test("logged-out teacher returns to the Speaking builder after existing auth", a
     await page.getByLabel("Password", { exact: true }).fill("speaking-pass");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(/\/quiz-strike\/teacher\/speaking\/create$/);
-    await expect(page.getByRole("heading", { name: "How would you like to start?" })).toBeVisible();
-    await page.getByRole("button", { name: /Start from scratch/ }).click();
     await expect(page.getByRole("heading", { name: "Create a Speaking Task" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Speaking Tasks", exact: true })).toHaveClass(/active/);
     await page.getByRole("button", { name: "Speaking Tasks", exact: true }).click();
@@ -95,7 +93,7 @@ test("logged-out teacher returns to the Speaking builder after existing auth", a
     await page.getByRole("button", { name: "Speaking Tasks", exact: true }).click();
     await page.getByRole("complementary", { name: "Teacher sections" }).getByRole("button", { name: "New task", exact: true }).click();
     await expect(page).toHaveURL(/\/quiz-strike\/teacher\/speaking\/create$/);
-    await expect(page.getByRole("heading", { name: "How would you like to start?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Create a Speaking Task" })).toBeVisible();
   } finally {
     await context.close();
   }
@@ -114,8 +112,6 @@ test("teacher and student Speaking Practice screens use the connected mock API",
   const teacherPage = await teacherContext.newPage();
   await teacherPage.addInitScript((token) => localStorage.setItem("quizstrike_token", token), teacherToken);
   await teacherPage.goto("/quiz-strike/teacher/speaking/create");
-  await expect(teacherPage.getByRole("heading", { name: "How would you like to start?" })).toBeVisible();
-  await teacherPage.getByRole("button", { name: /Start from scratch/ }).click();
   await expect(teacherPage.getByRole("heading", { name: "Create a Speaking Task" })).toBeVisible();
   for (const [label, value] of Object.entries({
     "Task name": "Connected mock activity",
@@ -126,7 +122,10 @@ test("teacher and student Speaking Practice screens use the connected mock API",
     await teacherPage.getByRole("textbox", { name: label, exact: true }).fill(value);
   }
   await teacherPage.getByRole("textbox", { name: /^Student goal/ }).fill("Exchange information about your day and ask a follow-up question.");
-  await teacherPage.locator('input[name="speaking-mode"][value="practice"]').check();
+  await teacherPage.locator("#speaking-settings > summary").click();
+  await teacherPage.locator("#speaking-language > summary").click();
+  await teacherPage.getByRole("combobox", { name: "Mode", exact: true }).selectOption("practice");
+  await teacherPage.locator("#speaking-support > summary").click();
   for (const option of await teacherPage.getByRole("group", { name: "Student support", exact: true }).getByRole("checkbox").all()) await option.check();
   const expression = teacherPage.getByRole("textbox", { name: "New target expression", exact: true });
   await expression.fill("Hello");
@@ -150,7 +149,7 @@ test("teacher and student Speaking Practice screens use the connected mock API",
     await teacherPage.screenshot({ path: testInfo.outputPath(`teacher-builder-${viewport.width}.png`), fullPage: true });
   }
   await teacherPage.setViewportSize({ width: 1366, height: 768 });
-  await teacherPage.getByRole("button", { name: "Create task", exact: true }).last().click();
+  await teacherPage.getByRole("button", { name: "Save only", exact: true }).last().click();
   await expect(teacherPage).toHaveURL(/\/speaking\/activity\/[^/]+$/);
   const activityId = new URL(teacherPage.url()).pathname.split("/").pop()!;
   const savedActivity = await request.get(`/api/speaking/activities/${activityId}`, { headers: authorization });
@@ -626,10 +625,14 @@ test("Speaking Practice recovers each failed operation without cross-retrying", 
       const request = route.request();
       turnAttempts.push({ requestId: request.headers()["x-speaking-turn-id"], recording: request.postData() });
       if (turnAttempts.length === 1) {
-        await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Turn service temporarily unavailable." }) });
+        await route.fulfill({ status: 429, json: { code: "SPEAKING_UPLOAD_BUSY", retryAfterSeconds: 1, error: "Upload busy." } });
         return;
       }
       if (turnAttempts.length === 2) {
+        await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Turn service temporarily unavailable." }) });
+        return;
+      }
+      if (turnAttempts.length === 3) {
         await route.fulfill({ status: 429, json: { code: "SPEAKING_TRANSCRIPTION_BUSY", retryAfterSeconds: 10, error: "Turn service is busy." } });
         return;
       }
@@ -643,18 +646,27 @@ test("Speaking Practice recovers each failed operation without cross-retrying", 
     await expect(retryTurn).toBeDisabled();
     await page.clock.fastForward(12_000);
     await expect(retryTurn).toBeEnabled();
-    expect(turnAttempts).toHaveLength(2);
+    expect(turnAttempts).toHaveLength(3);
     await retryTurn.click();
     await expect(page.locator(".speaking-transcript-card")).toContainText("practice this conversation", { timeout: 15_000 });
-    expect(turnAttempts).toHaveLength(3);
+    expect(turnAttempts).toHaveLength(4);
     expect(turnAttempts[0]?.requestId).toBeTruthy();
     expect(turnAttempts[0]?.recording).toBe("mock browser audio");
-    expect(turnAttempts.slice(1)).toEqual([turnAttempts[0], turnAttempts[0]]);
+    expect(turnAttempts.slice(1)).toEqual([turnAttempts[0], turnAttempts[0], turnAttempts[0]]);
 
     let finishAttempts = 0;
+    // The server accepts the first finish even though its response is lost.
+    // Hold status polling so automatic recovery cannot beat the manual retry under test.
+    let releaseStatus!: () => void;
+    const manualRetry = new Promise<void>((resolve) => { releaseStatus = resolve; });
+    await page.route(`**/api/speaking/sessions/${session.id}/status`, async (route) => {
+      await manualRetry;
+      await route.continue();
+    });
     let pendingResultShown = false;
     await page.route(`**/api/speaking/sessions/${session.id}/finish`, async (route) => {
       finishAttempts += 1;
+      if (finishAttempts === 2) releaseStatus();
       if (finishAttempts === 1) {
         const response = await route.fetch();
         await response.body();
@@ -681,7 +693,7 @@ test("Speaking Practice recovers each failed operation without cross-retrying", 
     await page.getByRole("button", { name: "Finish practice", exact: true }).click();
     await expect(page.getByRole("button", { name: "Check evaluation", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Check evaluation", exact: true }).click();
-    expect(turnAttempts).toHaveLength(3);
+    expect(turnAttempts).toHaveLength(4);
     await expect(page.locator(".speaking-result-hero h1")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "Practice complete", exact: true })).toBeVisible({ timeout: 15_000 });
     expect(finishAttempts).toBe(2);

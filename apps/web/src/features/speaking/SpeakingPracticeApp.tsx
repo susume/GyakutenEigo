@@ -263,11 +263,20 @@ function SpeakingStudentScreenV2({ statusText, avatarPaused = false, suspendAvat
   const durationProgress = Math.max(0, Math.min(100, (remainingSeconds / Math.max(1, activity.durationSeconds)) * 100));
   const micLabel = statusText ?? (state === "ai-speaking" ? "Stop playback" : state === "listening" ? "Stop speaking" : state === "thinking" ? "Processing your answer" : "Tap to speak");
   const micCaption = statusText ?? (state === "ai-speaking" ? "Stop playback" : state === "listening" ? "Listening…" : state === "thinking" ? "Processing…" : "Tap to speak");
-  const pendingReply = state === "thinking" && turns.some((turn) => turn.speaker === "student");
+  const pendingReply = state === "thinking" && !statusText;
+  const [slowReply, setSlowReply] = useState(false);
+  useEffect(() => {
+    if (!pendingReply) {
+      setSlowReply(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowReply(true), 4_000);
+    return () => window.clearTimeout(timer);
+  }, [pendingReply]);
   const partnerImage = SPEAKING_AVATARS.default.fallbackImageSrc;
   const [supportTab, setSupportTab] = useState<SpeakingSupportTab>(() => showContextButton ? "context" : supportTabs[0]?.id ?? "useful-english");
   const turnLabel = statusText ?? (state === "ready" ? "Your turn" : state === "listening" ? "Listening…" : state === "thinking" ? "Processing…" : "Your partner is speaking…");
-  const helperText = statusText ?? (helpLoading ? "Getting a hint…" : state === "thinking" ? "Still processing your answer…" : stateDescriptions[state]);
+  const helperText = statusText ?? (helpLoading ? "Getting a hint…" : pendingReply && slowReply ? "Still working on your reply. No need to record again." : stateDescriptions[state]);
 
   useEffect(() => {
     // New utterances start at the top, including when an older hint is open.
@@ -1005,7 +1014,25 @@ function SpeakingSessionExperienceV2({ navigate, token, initialData }: { navigat
         }
         response = await speakingApi.localTurn(session.id, token, requestId, lastLocalTranscriptRef.current, signal) as typeof response;
       } else {
-        response = await speakingApi.turn(session.id, token, { audio, requestId, speechDetected, audioDurationMs }) as typeof response;
+        const send = () => speakingApi.turn(session.id, token, { audio, requestId, speechDetected, audioDurationMs }) as Promise<typeof response>;
+        try {
+          response = await send();
+        } catch (error) {
+          // Only retry an explicit pre-upload rejection. Provider quotas and
+          // uncertain network failures retain the manual retry path.
+          if (!(error instanceof ApiError) || error.status !== 429 || error.code !== "SPEAKING_UPLOAD_BUSY") throw error;
+          const delay = error.retryAfterSeconds ?? 2;
+          if (!Number.isFinite(delay) || delay < 0 || delay > 5) throw error;
+          const generation = recordingGenerationRef.current;
+          await new Promise(resolve => window.setTimeout(resolve, delay * 1_000 + Math.random() * 1_000));
+          if (lastRequestIdRef.current !== requestId || authorizationFailedRef.current || participantFinalizedRef.current) return;
+          if (recordingGenerationRef.current !== generation || dataRef.current.session.status !== "active") {
+            setErrorOperation("turn");
+            setError("Your recording is kept in this tab. You can retry the same recording.");
+            return;
+          }
+          response = await send();
+        }
       }
       if (authorizationFailedRef.current || participantFinalizedRef.current) {
         releaseRetryAudio();
@@ -1015,7 +1042,8 @@ function SpeakingSessionExperienceV2({ navigate, token, initialData }: { navigat
       const acceptSession = shouldAcceptSpeakingRevision(revisionRef.current, response.session.revision ?? 0);
       setData((current) => ({ ...current, participant: { ...current.participant, status: "in_progress" }, session: acceptSession ? response.session : current.session, turns: mergeSpeakingTurns(current.turns, [response.studentTurn, response.aiTurn]) }));
       revisionRef.current = Math.max(revisionRef.current, response.session.revision ?? revisionRef.current);
-      pollNowRef.current();
+      // The turn already includes fresh session state. Keep the jittered
+      // background poll instead of starting a second request for every reply.
       const effectiveSession = acceptSession ? response.session : dataRef.current.session;
       if (["paused", "ended", "expired"].includes(effectiveSession.status)) {
         browserTtsProvider.cancel();
@@ -1066,7 +1094,10 @@ function SpeakingSessionExperienceV2({ navigate, token, initialData }: { navigat
 
   const stopRecording = useCallback(() => {
     const current = recorderRef.current;
-    if (current) stopSpeakingAudioCapture(current);
+    if (current?.recorder.state === "recording") {
+      setVoiceState("processing");
+      stopSpeakingAudioCapture(current);
+    }
   }, []);
 
   const startRecording = useCallback(async () => {
@@ -1093,7 +1124,7 @@ function SpeakingSessionExperienceV2({ navigate, token, initialData }: { navigat
         recordingStartRef.current = false;
         return;
       }
-      const { recorder, mimeType } = createSpeakingAudioRecorder(stream);
+      const { recorder, mimeType } = createSpeakingAudioRecorder(stream, !dataRef.current.session.localTranscription);
       const activityMonitor = createSpeakingAudioActivityMonitor(stream);
       const requestId = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : String(Date.now()) + "-" + String(Math.random()).slice(2);
       chunksRef.current = [];

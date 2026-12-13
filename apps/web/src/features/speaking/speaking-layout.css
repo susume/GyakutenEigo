@@ -143,7 +143,7 @@
 .speaking-embedded-teacher .speaking-roster-status { font-size: 12px; width: fit-content; }
 .speaking-embedded-teacher .speaking-builder-card { box-shadow: none; }
 .speaking-embedded-teacher .speaking-resource-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
-.speaking-embedded-teacher .speaking-settings-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.speaking-embedded-teacher .speaking-settings-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .speaking-embedded-teacher .speaking-builder-form-grid > label { min-width: 0; align-content: start; }
 .speaking-embedded-teacher .speaking-builder-form-grid > label > small { color: #7185a0; font-size: .72rem; font-weight: 600; line-height: 1.4; }
 .speaking-embedded-teacher .speaking-advanced-settings { min-width: 0; border: 1px solid #dbe6f1; border-radius: 13px; background: #fbfdff; }
@@ -2829,4 +2829,96 @@
 
 @media (max-width: 720px) {
   .speaking-preactivity-local .speaking-ready-card { grid-row: 1; }
+}
+
+.speaking-builder .speaking-save-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.speaking-builder .speaking-advanced-settings > summary span {
+  margin-left: auto;
+  text-align: right;
+}
+.speaking-builder .speaking-advanced-settings > summary {
+  color: #163a68;
+}
+.speaking-embedded-teacher .speaking-builder .speaking-advanced-settings > summary span {
+  color: #465e7c;
+}
+@media (min-width: 900px) {
+  .speaking-embedded-teacher .speaking-builder {
+    gap: 14px;
+  }
+  .speaking-builder .speaking-task-fields {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .speaking-task-fields > label {
+    grid-column: span 2;
+  }
+  .speaking-task-fields > label.speaking-span-2 {
+    grid-column: span 3;
+  }
+  .speaking-builder .speaking-task-fields textarea {
+    min-height: 98px;
+  }
+}
+@media (max-width: 760px) {
+  .speaking-builder .speaking-save-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    width: 100%;
+  }
+  .speaking-builder .speaking-advanced-settings > summary {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+  }
+  .speaking-builder .speaking-advanced-settings > summary span {
+    margin: 0;
+    grid-row: 2;
+    text-align: left;
+  }
+  .speaking-builder .speaking-advanced-settings > summary::after {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: center;
+  }
+}
+
+.speaking-builder .speaking-builder-footer {
+  justify-content: flex-end;
+}
+.speaking-builder .speaking-advanced-content > .speaking-advanced-settings {
+  border-radius: 8px;
+  background: white;
+}
+.speaking-builder .speaking-advanced-content > .speaking-advanced-settings > summary {
+  padding-block: 10px;
+}
+.speaking-builder .speaking-support-picker {
+  padding: 0 15px 14px;
+}
+.speaking-builder .speaking-support-option-list {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.speaking-builder .speaking-support-option-list label {
+  display: flex;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.speaking-builder .speaking-context-advanced > summary,
+.speaking-preview-details > summary {
+  cursor: pointer;
+  color: #174a8b;
+  font-size: .88rem;
+  font-weight: 700;
+  padding-block: 12px;
+}
+.speaking-preview-details { margin-top: 12px; }
+@media (max-width: 580px) {
+  .speaking-embedded-teacher .speaking-settings-grid { grid-template-columns: 1fr; }
 }

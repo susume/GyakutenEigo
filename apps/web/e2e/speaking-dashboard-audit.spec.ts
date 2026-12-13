@@ -10,7 +10,7 @@ test("core preview traps focus and customization saves an owned version", async 
   await expect(page.getByRole("tab", { name: /Core Library 81/ })).toBeVisible();
   await expect(page.getByRole("tab", { name: /My Sets/ })).toBeVisible();
   await expect(page.locator(".speaking-collection-card")).toHaveCount(2);
-  await expect(page.getByText("Ready-made speaking tasks for school and workplace English.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Search scenarios", { exact: true })).toBeVisible();
   await expect(page.locator(".speaking-collection-card").filter({ hasText: "School English" })).toContainText("32");
   await expect(page.locator(".speaking-collection-card").filter({ hasText: "Workplace English" })).toContainText("49");
   await expect(page.getByText("No scenarios match", { exact: true })).toHaveCount(0);
@@ -60,9 +60,10 @@ test("core preview traps focus and customization saves an owned version", async 
   await expect(trigger).toBeFocused();
   await page.getByRole("button", { name: "Customize", exact: true }).click();
   await expect(page.getByLabel("Task name", { exact: true })).toHaveValue("Buying Clothes");
-  await page.locator("summary").filter({ hasText: "Advanced settings" }).click();
+  await page.locator("#speaking-settings > summary").click();
+  await page.locator("#speaking-guidance > summary").click();
   await page.getByLabel("Additional focus or class content").fill("Notice polite requests and class vocabulary.");
-  await page.getByRole("button", { name: "Create task", exact: true }).last().click();
+  await page.getByRole("button", { name: "Save only", exact: true }).last().click();
   await expect(page).toHaveURL(/\/activity\/[^/]+$/);
   const id = new URL(page.url()).pathname.split("/").at(-1);
   const response = await request.get(`/api/speaking/activities/${id}`, { headers: { Authorization: `Bearer ${token}` } });

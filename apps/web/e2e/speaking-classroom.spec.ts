@@ -9,7 +9,7 @@ test("classroom overview supports forty students and session controls", async ({
   await page.addInitScript((value) => localStorage.setItem("quizstrike_token", value), token);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/quiz-strike/teacher/speaking");
-  await expect(page.getByRole("heading", { name: "Speaking Practice", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Speaking Tasks", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("teacher-empty.png"), fullPage: true });
   const created = await request.post("/api/speaking/activities", { headers, data: {
     title: "Unit 3 · Weekend plans", scenario: "Make plans for Saturday with a classmate.", aiRole: "Classmate", studentRole: "Student",
@@ -135,8 +135,11 @@ test("classroom overview supports forty students and session controls", async ({
   await page.getByRole("button", { name: `Open ${activity.title}`, exact: true }).click();
   await page.locator(".speaking-setup-details > summary").click();
   await page.getByRole("button", { name: "Edit activity", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Edit Performance Test", exact: true })).toBeVisible();
-  await page.getByLabel("Activity name", { exact: true }).fill("Unit 3 · Plans with a friend");
+  await expect(page.getByRole("heading", { name: "Edit Speaking Task", exact: true })).toBeVisible();
+  await page.getByLabel("Task name", { exact: true }).fill("Unit 3 · Plans with a friend");
+  await page.getByRole("textbox", { name: /^Student goal/ }).fill("Agree on a weekend plan.");
+  await page.locator("#speaking-settings > summary").click();
+  await page.locator("#speaking-rubric > summary").click();
   await page.getByLabel("Communication description", { exact: true }).fill("Suggest a clear plan and give one reason.");
   await page.getByRole("button", { name: "Save changes", exact: true }).first().click();
   await expect(page.getByRole("heading", { name: "Unit 3 · Plans with a friend", exact: true })).toBeVisible();

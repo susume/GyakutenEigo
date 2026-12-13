@@ -227,21 +227,24 @@ Speaking uses explicit end-to-end budgets rather than one universal timeout:
 
 ```text
 join admission / status / roster / result retrieval: 8s browser request budget
-audio upload + request parsing + queue + transcription + conversation: 45s turn budget
-transcription provider: 15s default (configurable)
+audio upload + request parsing + queue + transcription + conversation: 65s browser budget
+transcription provider: 25s default (configurable)
 conversation provider: 12s default (configurable)
 Help provider: 12s default, 18s browser request budget
 Finish acceptance: 8s browser request budget; it creates the durable evaluation job
 evaluation provider: 30s default; durable job lease: 120s default
 evaluation retry: up to 5 attempts with 10s / 30s / 2m / 5m backoff plus jitter
 result/evaluation polling: 1–8s client backoff with jitter
-Cloudflare ordinary API: 25s; Speaking turn proxy: 45s
+Cloudflare ordinary API: 25s; Speaking turn proxy: 60s
 ```
 
 The shared workload controller is bounded and configurable. Its defaults are
 eight active provider operations, two evaluation slots, an 80-item queue, and a
-five-second queue wait. Interactive transcription/conversation/Help work is
-prioritized over background evaluation. Tune deployments with
+25-second queue wait for transcription or five seconds for other operations.
+An explicit queue wait applies to all operations. Interactive work takes priority
+over evaluation. During large bursts, waiting replies take priority over new
+transcriptions. As the queue drains, the remaining two-stage turns start early
+so the last students can get replies in parallel. Tune deployments with
 `SPEAKING_PROVIDER_CONCURRENCY`, `SPEAKING_EVALUATION_CONCURRENCY`,
 `SPEAKING_PROVIDER_QUEUE_MAX`, `SPEAKING_PROVIDER_QUEUE_WAIT_MS`,
 `SPEAKING_MAX_PARTICIPANTS`, `SPEAKING_VALID_JOIN_BURST`, and
@@ -251,6 +254,25 @@ prioritized over background evaluation. Tune deployments with
 `SPEAKING_PROVIDER_TIMEOUT_MS`. Evaluation recovery uses
 `SPEAKING_EVALUATION_LEASE_MS` and the optional response grace
 `SPEAKING_EVALUATION_RESPONSE_GRACE_MS`.
+
+Each API process accepts up to 60 concurrent recordings by default
+(`SPEAKING_UPLOAD_CONCURRENCY`, maximum 64), subject to a shared 64 MiB audio
+budget and 4 MiB per recording. The server counts streamed audio as chunks
+arrive and reserves the full recording limit for HTTP-encoded bodies. It
+releases audio after transcription. The teacher-only workload endpoint
+reports current and peak reservations plus rejection counts under
+`metrics.uploads`. The browser retries an explicit `SPEAKING_UPLOAD_BUSY`
+once with the same recording and turn ID after the server delay plus jitter.
+
+Run `npm run speaking:burst -- 1000` and
+`npm run speaking:burst -- 1000 --stream` to exercise 40 simultaneous 96 KiB
+recordings with and without Content-Length. The local HTTP test uses in-memory
+storage and simulates one second each for transcription and conversation.
+It checks participant isolation and replays three requests to detect duplicate
+work. It reports first, median and p95 reply times and exits unsuccessfully if
+any reply is missing. Change the delay to model slower providers. Live provider
+quotas, recognition quality, network delays and Render capacity need separate
+verification.
 
 Valid joins use a classroom/session-aware burst budget with headroom above 40;
 invalid codes use a separate stricter IP window. Both return a machine-readable

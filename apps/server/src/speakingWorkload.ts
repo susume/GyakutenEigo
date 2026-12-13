@@ -10,6 +10,7 @@ export type SpeakingWorkloadOptions = {
 
 export type SpeakingWorkloadMetrics = {
   maxQueueWaitMs: number;
+  transcriptionQueueWaitMs: number;
   maxConcurrent: number;
   maxEvaluationConcurrent: number;
   maxQueue: number;
@@ -45,7 +46,7 @@ type WorkItem<T> = {
   work: () => Promise<T>;
   resolve: (value: unknown) => void;
   reject: (reason?: unknown) => void;
-  timeoutId: ReturnType<typeof setTimeout>;
+  timeoutId?: ReturnType<typeof setTimeout>;
 };
 
 const OPERATIONS: SpeakingProviderOperation[] = ["transcription", "conversation", "help", "evaluation"];
@@ -53,10 +54,10 @@ const defaultCount = (value: number | undefined, fallback: number, min: number, 
   Number.isFinite(value) ? Math.min(max, Math.max(min, Math.floor(value!))) : fallback;
 
 const operationPriority = (operation: SpeakingProviderOperation) => {
-  // A turn must become a response before background evaluation; transcription
-  // is ordered first when both are waiting for the same capacity window.
-  if (operation === "transcription") return 40;
-  if (operation === "conversation") return 30;
+  // Complete a student's turn before taking more recordings. Otherwise a
+  // simultaneous class waits for the entire transcription backlog to drain.
+  if (operation === "conversation") return 40;
+  if (operation === "transcription") return 30;
   if (operation === "help") return 20;
   return 10;
 };
@@ -66,6 +67,7 @@ export class SpeakingProviderWorkload {
   private readonly maxEvaluationConcurrent: number;
   private readonly maxQueue: number;
   private readonly maxQueueWaitMs: number;
+  private readonly transcriptionQueueWaitMs: number;
   private readonly now: () => number;
   private readonly queue: Array<WorkItem<unknown>> = [];
   private readonly activeByOperation = Object.fromEntries(OPERATIONS.map((operation) => [operation, 0])) as Record<SpeakingProviderOperation, number>;
@@ -85,6 +87,9 @@ export class SpeakingProviderWorkload {
     this.maxEvaluationConcurrent = defaultCount(options.maxEvaluationConcurrent, Math.max(1, Math.floor(this.maxConcurrent / 3)), 1, this.maxConcurrent);
     this.maxQueue = defaultCount(options.maxQueue, 80, 0, 1_000);
     this.maxQueueWaitMs = defaultCount(options.maxQueueWaitMs, 5_000, 100, 120_000);
+    // Only the initial audio backlog needs a longer wait. Keep Help and
+    // subsequent replies within their existing budgets. Explicit limits win.
+    this.transcriptionQueueWaitMs = options.maxQueueWaitMs === undefined ? 25_000 : this.maxQueueWaitMs;
     this.now = options.now ?? Date.now;
   }
 
@@ -93,11 +98,22 @@ export class SpeakingProviderWorkload {
   }
 
   private takeNext() {
+    // At the tail of a burst, start the remaining two-stage turns while
+    // other slots finish replies. Leaving a lone transcription until last
+    // would idle the whole pool during its subsequent conversation call.
+    const tail = this.maxConcurrent > 1 &&
+      this.queuedByOperation.transcription + this.queuedByOperation.conversation <= this.maxConcurrent;
+    let bestPriority = -1;
     let candidateIndex = -1;
     for (let index = 0; index < this.queue.length; index += 1) {
       const candidate = this.queue[index]!;
       if (!this.canStart(candidate.operation)) continue;
-      if (candidateIndex < 0 || candidate.priority > this.queue[candidateIndex]!.priority || (candidate.priority === this.queue[candidateIndex]!.priority && candidate.queuedAt < this.queue[candidateIndex]!.queuedAt)) candidateIndex = index;
+      const priority = tail && candidate.operation === "transcription" ? 50 : candidate.priority;
+      // Queue insertion order breaks ties.
+      if (priority > bestPriority) {
+        bestPriority = priority;
+        candidateIndex = index;
+      }
     }
     return candidateIndex < 0 ? undefined : this.queue.splice(candidateIndex, 1)[0];
   }
@@ -134,11 +150,11 @@ export class SpeakingProviderWorkload {
   }
 
   run<T>(operation: SpeakingProviderOperation, work: () => Promise<T>): Promise<T> {
-    if (this.canStart(operation) && this.queue.length === 0) {
+    // A full queue of evaluations can be blocked on its own lower cap.
+    // Interactive callers may still use any free slot.
+    if (this.canStart(operation)) {
       return new Promise<T>((resolve, reject) => {
-        const timeoutId = setTimeout(() => undefined, 0);
-        clearTimeout(timeoutId);
-        void this.start({ operation, priority: operationPriority(operation), queuedAt: this.now(), work, resolve: (value) => resolve(value as T), reject, timeoutId });
+        void this.start({ operation, priority: operationPriority(operation), queuedAt: this.now(), work, resolve: (value) => resolve(value as T), reject });
       });
     }
     if (this.queue.length >= this.maxQueue) {
@@ -155,7 +171,7 @@ export class SpeakingProviderWorkload {
         this.overloadRejections += 1;
         this.timeouts += 1;
         reject(new SpeakingWorkloadError("queue_timeout", Math.max(1, Math.ceil(this.maxQueueWaitMs / 1_000)), "Speaking provider capacity is busy. Please try again in a moment."));
-      }, this.maxQueueWaitMs);
+      }, operation === "transcription" ? this.transcriptionQueueWaitMs : this.maxQueueWaitMs);
       this.queue.push({ operation, priority: operationPriority(operation), queuedAt, work, resolve: (value) => resolve(value as T), reject, timeoutId });
       this.peakQueueDepth = Math.max(this.peakQueueDepth, this.queue.length);
       this.queuedByOperation[operation] += 1;
@@ -166,6 +182,7 @@ export class SpeakingProviderWorkload {
   snapshot(): SpeakingWorkloadMetrics {
     return {
       maxQueueWaitMs: this.maxQueueWaitMs,
+      transcriptionQueueWaitMs: this.transcriptionQueueWaitMs,
       maxConcurrent: this.maxConcurrent,
       maxEvaluationConcurrent: this.maxEvaluationConcurrent,
       maxQueue: this.maxQueue,
@@ -185,7 +202,7 @@ export class SpeakingProviderWorkload {
   }
 }
 
-const envInteger = (name: string, fallback: number) => {
+const envInteger = (name: string, fallback?: number) => {
   const value = Number.parseInt(process.env[name] ?? "", 10);
   return Number.isFinite(value) ? value : fallback;
 };
@@ -194,6 +211,6 @@ export const createSpeakingProviderWorkload = (options: SpeakingWorkloadOptions 
   maxConcurrent: options.maxConcurrent ?? envInteger("SPEAKING_PROVIDER_CONCURRENCY", 8),
   maxEvaluationConcurrent: options.maxEvaluationConcurrent ?? envInteger("SPEAKING_EVALUATION_CONCURRENCY", 2),
   maxQueue: options.maxQueue ?? envInteger("SPEAKING_PROVIDER_QUEUE_MAX", 80),
-  maxQueueWaitMs: options.maxQueueWaitMs ?? envInteger("SPEAKING_PROVIDER_QUEUE_WAIT_MS", 5_000),
+  maxQueueWaitMs: options.maxQueueWaitMs ?? envInteger("SPEAKING_PROVIDER_QUEUE_WAIT_MS"),
   now: options.now
 });

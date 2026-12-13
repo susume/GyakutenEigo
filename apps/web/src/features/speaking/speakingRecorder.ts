@@ -126,11 +126,18 @@ export const selectSpeakingAudioMimeType = (mediaRecorder: Pick<typeof MediaReco
   return SPEAKING_AUDIO_MIME_TYPES.find((mimeType) => mediaRecorder.isTypeSupported(mimeType)) ?? "";
 };
 
-export const createSpeakingAudioRecorder = (stream: MediaStream) => {
+export const createSpeakingAudioRecorder = (stream: MediaStream, forUpload = false) => {
   if (typeof MediaRecorder === "undefined") throw new Error("MediaRecorder is not supported by this browser.");
   const mimeType = selectSpeakingAudioMimeType(MediaRecorder);
   if (mimeType) {
     try {
+      // Use a speech bitrate for Opus uploads on shared school Wi-Fi.
+      // Keep native audio settings for on-device recognition and other codecs.
+      if (forUpload && mimeType.includes("opus")) {
+        try {
+          return { recorder: new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32_000 }), mimeType };
+        } catch { /* Retry with the browser's default bitrate. */ }
+      }
       return { recorder: new MediaRecorder(stream, { mimeType }), mimeType };
     } catch {
       // Some Safari versions report a MIME type as supported but reject it at

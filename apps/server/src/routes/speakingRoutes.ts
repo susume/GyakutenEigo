@@ -77,7 +77,7 @@ import {
   nextSpeakingEvaluationRetryAt,
   sanitizeSpeakingEvaluation
 } from "../speakingEvaluation.js";
-import { consumeSpeakingRateLimit, type SpeakingRateLimitDecision } from "../speakingAdmission.js";
+import { SpeakingUploadBudget, consumeSpeakingRateLimit, type SpeakingRateLimitDecision } from "../speakingAdmission.js";
 import { createSpeakingProviderWorkload, SpeakingWorkloadError, type SpeakingProviderWorkload } from "../speakingWorkload.js";
 import { buildSpeakingCsv, speakingCsvEvaluationScores } from "../speakingCsv.js";
 import { processSpeakingContextImage, SPEAKING_CONTEXT_IMAGE_LIMITS, SpeakingContextImageProcessingError } from "../speakingContextImages.js";
@@ -591,8 +591,8 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
   // bounded binary request. Raw bytes are never written to the repository.
   const turnRoutePath = "/api/speaking/sessions/:sessionId/turn";
   const parseLocalTranscript = express.json({ type: SPEAKING_LOCAL_TRANSCRIPT_CONTENT_TYPE, limit: "8kb", inflate: false });
-  let bufferedTurns = 0;
-  const uploadLimit = Math.max(1, Math.min(64, Number.parseInt(process.env.SPEAKING_UPLOAD_CONCURRENCY ?? "16", 10) || 16));
+  const uploadLimit = Math.max(1, Math.min(64, Number.parseInt(process.env.SPEAKING_UPLOAD_CONCURRENCY ?? "60", 10) || 60));
+  const uploads = new SpeakingUploadBudget(uploadLimit, SPEAKING_LIMITS.maxAudioBytes);
   const admitSpeakingTurn = async (req: SpeakingTurnRequest, res: Response, next: NextFunction) => {
     req.speakingTurnRequestStartedAt = performance.now();
     // Authenticate and reject an obviously oversized upload before Express's
@@ -627,23 +627,48 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
       res.status(415).json({ error: "This activity does not accept on-device transcripts." });
       return;
     }
-    if (bufferedTurns >= uploadLimit) {
-      res.setHeader("Retry-After", "2");
-      res.status(429).json({ code: "SPEAKING_UPLOAD_BUSY", retryAfterSeconds: 2, error: "Too many recordings are being processed. Retry this recording in a moment." });
-      return;
-    }
     const contentLength = Number(req.header("content-length"));
     if (Number.isFinite(contentLength) && contentLength > SPEAKING_LIMITS.maxAudioBytes) {
       res.status(413).json({ code: "SPEAKING_AUDIO_TOO_LARGE", error: "That recording is too large. Please record a shorter answer." });
       return;
     }
-    bufferedTurns += 1;
-    // Hold admission through provider work: the parsed body remains retained.
-    let released = false;
-    const release = () => { if (!released) { released = true; bufferedTurns -= 1; } };
+    const busy = () => {
+      res.setHeader("Retry-After", "2");
+      res.status(429).json({ code: "SPEAKING_UPLOAD_BUSY", retryAfterSeconds: 2, error: "Too many recordings are being processed. Retry this recording in a moment." });
+    };
+    // Proxies may stream audio without Content-Length. Charging the full
+    // recording limit for each such stream would still reject a class of 40.
+    const encoded = Boolean(req.header("content-encoding"));
+    const streamed = !encoded && !Number.isFinite(contentLength) && req.is(["audio/*", "application/octet-stream"]);
+    const slot = uploads.reserve(streamed ? 0 : contentLength, encoded);
+    if (!slot) return busy();
+    const { release } = slot;
     req.releaseSpeakingUpload = release;
+    if (streamed) {
+      const chunks: Buffer[] = [];
+      let bytes = 0;
+      try {
+        for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+          bytes += chunk.length;
+          if (bytes > SPEAKING_LIMITS.maxAudioBytes || !slot.grow(chunk.length)) {
+            release();
+            req.resume();
+            if (bytes <= SPEAKING_LIMITS.maxAudioBytes) return busy();
+            res.status(413).json({ code: "SPEAKING_AUDIO_TOO_LARGE", error: "That recording is too large. Please record a shorter answer." });
+            return;
+          }
+          chunks.push(chunk);
+        }
+        req.body = Buffer.concat(chunks, bytes);
+      } catch (error) {
+        release();
+        return next(error);
+      }
+      next();
+      return;
+    }
     // A disconnected response can still have provider work retaining its body.
-    // Only parsing failure or actual route completion releases admission.
+    // Release on parse failure, after transcription, or in route cleanup.
     express.raw({ type: ["audio/*", "application/octet-stream"], limit: `${SPEAKING_LIMITS.maxAudioBytes}b` })(req, res, (error) => {
       if (error) release();
       next(error);
@@ -679,8 +704,7 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
 
   const expireSessionIfNeeded = async (access: { session: SpeakingSession; activity: SpeakingActivity }) => {
     const now = deps.now();
-    const latestAccess = await repository.getSession(access.session.id);
-    let current = latestAccess?.session ?? access.session;
+    let current = await repository.getSessionState(access.session.id) ?? access.session;
     if (!["ended", "expired"].includes(current.status) && Date.parse(current.expiresAt) <= Date.parse(now)) {
       if (current.status === "paused" && current.pausedAt) {
         current = await repository.finalizeSessionPause(current.id, now) ?? current;
@@ -986,7 +1010,7 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
   app.once("speaking:shutdown", () => clearInterval(recoveryTimer));
 
   app.get("/api/speaking/templates", (_req, res) => {
-    res.json({ items: templates.map(publicActivity) });
+    res.json({ items: templates.map(publicActivity), standardEnabled: !independentOnly });
   });
 
   app.get("/api/speaking/diagnostics/workload", deps.requireTeacher, (_req, res) => {
@@ -994,7 +1018,7 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
     // identifiers. Keep it behind the existing teacher gate so a classroom
     // load run can inspect aggregate pressure without exposing the workload
     // controller publicly.
-    res.json({ metrics: workload.snapshot() });
+    res.json({ metrics: { ...workload.snapshot(), uploads: uploads.snapshot() } });
   });
 
   app.get("/api/speaking/diagnostics/evaluations", deps.requireTeacher, (_req, res) => {
@@ -1368,9 +1392,9 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
       throw error;
     }
     const greeting: SpeakingTurn = { id: deps.id(), participantId: participant.id, speaker: "ai", text: access.session.reading ? "Read the assigned passage aloud." : (access.session.structuredPlan?.steps[0]?.question ?? initialGreeting(access.activity)), createdAt: deps.now() };
-    await repository.appendTurn(greeting);
-    const latestSession = await repository.getSession(access.session.id);
-    res.status(201).json({ activity: publicActivity(access.activity), participant: publicParticipant(participant), session: sessionPayload(latestSession?.session ?? access.session), token });
+    await repository.appendTurn({ ...greeting, sessionId: access.session.id });
+    const latestSession = await repository.getSessionState(access.session.id);
+    res.status(201).json({ activity: publicActivity(access.activity), participant: publicParticipant(participant), session: sessionPayload(latestSession ?? access.session), token });
   });
 
   app.post("/api/speaking/sessions/:sessionId/local-readiness", async (req, res) => {
@@ -1509,7 +1533,8 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
     if (!participant.lastSeenAt || Date.parse(now) - Date.parse(participant.lastSeenAt) >= 10_000) {
       participant = await repository.touchParticipant(participant.id, now) ?? participant;
     }
-    const job = await repository.getEvaluationJob(participant.id);
+    const job = participant.status === "joined" || participant.status === "in_progress"
+      ? undefined : await repository.getEvaluationJob(participant.id);
     const retryReady = job?.status === "retrying" && (!job.nextRetryAt || Date.parse(job.nextRetryAt) <= Date.parse(now));
     if (job && (job.status === "queued" || retryReady || (job.status === "running" && job.leaseUntil && Date.parse(job.leaseUntil) <= Date.parse(now))) && !evaluationRuns.has(participant.id)) {
       void scheduleEvaluation({ session, activity: access.activity, participant }, false).catch(() => undefined);
@@ -1602,8 +1627,8 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
         const requestTurns = requestId ? await repository.listTurns(access.participant.id) : undefined;
         const previous = requestId && requestTurns ? findSpeakingTurnPair(requestTurns, requestId) : undefined;
         if (previous?.aiTurn) {
-          const latestSession = await repository.getSession(access.session.id);
-          res.json({ studentTurn: previous.studentTurn, aiTurn: previous.aiTurn, session: sessionPayload(latestSession?.session ?? access.session), ...latencyResponse() });
+          const latestSession = await repository.getSessionState(access.session.id);
+          res.json({ studentTurn: previous.studentTurn, aiTurn: previous.aiTurn, session: sessionPayload(latestSession ?? access.session), ...latencyResponse() });
           return;
         }
         if (!allowRequest(state, `turn:${hashSpeakingToken(parseParticipantToken(req) ?? "")}`, 45)) {
@@ -1716,7 +1741,10 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
                   latency.transcriptionFailureKind = failure.kind;
                   transcriptionTelemetry.failuresByKind[failure.kind] = (transcriptionTelemetry.failuresByKind[failure.kind] ?? 0) + 1;
                   if (attempt === 1) transcriptionTelemetry.firstAttemptFailures += 1;
-                  const shouldRetry = attempt === 1 && failure.kind !== "rate_limit" && isTransientTranscriptionFailure(failure);
+                  // Don't start another full attempt if it cannot fit before the proxy deadline.
+                  const retryFits = performance.now() - turnStartedAt + speakingProviderTimeoutMs("transcription")
+                    + speakingProviderTimeoutMs("conversation") + 5_000 < 60_000;
+                  const shouldRetry = attempt === 1 && retryFits && failure.kind !== "rate_limit" && isTransientTranscriptionFailure(failure);
                   if (shouldRetry) {
                     latency.transcriptionRetryUsed = true;
                     transcriptionTelemetry.retriesScheduled += 1;
@@ -1758,6 +1786,11 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
               rememberEvaluationMetric(transcriptionTelemetry.latencyMs, latency.transcriptionMs);
             }
           }
+          // No later step needs the audio, even while waiting for a partner reply.
+          const hadAudio = Boolean(parsed.audio);
+          parsed.audio = undefined;
+          req.body = undefined;
+          req.releaseSpeakingUpload?.();
           if (!transcription) {
             res.status(503).json(transcriptionFailureResponse({ kind: "unavailable" }, latency.transcriptionRetryUsed));
             return;
@@ -1782,14 +1815,16 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
               speaker: "student",
               text: studentText,
               createdAt: turnCreatedAt,
-              ...(readingTranscript?.success ? { audioDurationMs: readingTranscript.data.durationMs } : parsed.audio && parsed.audioDurationMs !== undefined ? { audioDurationMs: parsed.audioDurationMs } : {}),
+              ...(readingTranscript?.success ? { audioDurationMs: readingTranscript.data.durationMs } : hadAudio && parsed.audioDurationMs !== undefined ? { audioDurationMs: parsed.audioDurationMs } : {}),
               responseTimeMs: Math.max(0, Date.parse(turnCreatedAt) - Math.max(0, Date.parse(existingTurns.filter((turn) => turn.speaker === "ai").at(-1)?.createdAt ?? turnCreatedAt))),
               usedHelp: currentParticipant.helpPending,
               ...(transcription.confidence === undefined ? {} : { transcriptionConfidence: transcription.confidence }),
               ...(localTranscript ? { clientTranscribed: true, transcriptionUncertain: localTranscript.data.uncertain } : {}),
               ...(requestId ? { requestId } : {})
             });
-            await repository.updateParticipant(currentParticipant.id, { status: "in_progress", helpPending: false });
+            if (currentParticipant.status !== "in_progress" || currentParticipant.helpPending) {
+              await repository.updateParticipant(currentParticipant.id, { status: "in_progress", helpPending: false });
+            }
           } finally {
             latency.studentPersistenceMs = boundedSpeakingDurationMs(studentPersistenceStartedAt);
           }
@@ -1830,8 +1865,8 @@ export const registerSpeakingRoutes = (app: Application, deps: SpeakingRouteDepe
             latency.aiPersistenceMs = boundedSpeakingDurationMs(aiPersistenceStartedAt);
           }
         }
-        const latestSession = await repository.getSession(access.session.id);
-        res.json({ studentTurn, aiTurn, session: sessionPayload(latestSession?.session ?? currentSession), ...latencyResponse() });
+        const latestSession = await repository.getSessionState(access.session.id);
+        res.json({ studentTurn, aiTurn, session: sessionPayload(latestSession ?? currentSession), ...latencyResponse() });
       } finally {
         latency.totalMs = boundedSpeakingDurationMs(turnStartedAt);
         if (latencyDebug) logSpeakingLatency(latency);

@@ -40,7 +40,8 @@ test("HWG assessment retains its train map from the library to the student conte
   // The builder must preserve source metadata while allowing teachers to adapt
   // the dialogue; the launch snapshot must contain the saved version.
   await page.goto(`/quiz-strike/teacher/speaking/activity/${activity.id}/edit`);
-  await page.locator("summary").filter({ hasText: "Advanced settings" }).click();
+  await page.locator("#speaking-settings > summary").click();
+  await page.locator("#speaking-guidance > summary").click();
   const dialogueEditor = page.getByRole("textbox", { name: "Example dialogue", exact: true });
   await expect(dialogueEditor).toHaveValue(activity.scenarioResources!.exampleDialogue!);
   const editedDialogue = `${activity.scenarioResources!.exampleDialogue!}\nPartner: Thank you for your help.`;
