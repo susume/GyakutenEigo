@@ -1,8 +1,3 @@
-import { race } from "./race.js";
-import { trail } from "./trail.js";
-import { island } from "./island.js";
-export const action = [race, trail, island];
-
 export function preview(parent, game, world) {
   const canvas = document.createElement("canvas");
   canvas.width = 800;

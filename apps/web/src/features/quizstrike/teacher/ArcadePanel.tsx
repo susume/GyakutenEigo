@@ -2,9 +2,30 @@ import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { api } from "../../../api/client";
 
-type Unit = { code: string; title: string; goal: number };
+const optionalGames = {
+  tux: "SuperTux",
+  xmoto: "X-Moto",
+  rota: "ROTA",
+  dungeon: "Shattered Pixel Dungeon (download)",
+  numbers: "2048",
+  trains: "OpenTTD (download)",
+  room: "A Dark Room",
+  bubbles: "Frozen Bubble",
+  rocks: "Rocks’n’Diamonds",
+  hyper: "HyperRogue (demo)",
+};
+type Unit = {
+  minCorrect: number;
+  dueAt: string | null;
+  missions: string[];
+  code: string;
+  title: string;
+  goal: number;
+};
 type Row = {
   alias: string;
+  lastGame: string;
+  missionsDone: number;
   attempts: number;
   correct: number;
   mastery: number;
@@ -22,6 +43,17 @@ export default function ArcadePanel({
   const [rows, report] = useState<Row[]>([]);
   const [error, warn] = useState("");
   const [busy, lock] = useState(false);
+  const [ranked, rank] = useState(false);
+  const results = ranked
+    ? [...rows].sort(
+        (a, b) =>
+          b.mastery - a.mastery ||
+          b.correct / Math.max(1, b.attempts) -
+            a.correct / Math.max(1, a.attempts) ||
+          a.alias.localeCompare(b.alias),
+      )
+    : rows;
+
   async function run(action: () => Promise<void>) {
     lock(true);
     warn("");
@@ -78,6 +110,11 @@ export default function ArcadePanel({
               method: "POST",
               body: JSON.stringify({
                 id: form.get("set"),
+                missions: form.getAll("mission"),
+                minCorrect: Number(form.get("minimum")),
+                dueAt: form.get("due")
+                  ? new Date(String(form.get("due"))).toISOString()
+                  : null,
                 goal: Number(form.get("goal")),
               }),
             });
@@ -109,6 +146,35 @@ export default function ArcadePanel({
             defaultValue={80}
           />
         </label>
+        <label>
+          Minimum correct{" "}
+          <input
+            type="number"
+            name="minimum"
+            min="0"
+            max="500"
+            defaultValue={0}
+            required
+          />
+        </label>
+        <label>
+          Due (optional, local time) <input type="datetime-local" name="due" />
+        </label>
+        <details style={{ flexBasis: "100%" }}>
+          <summary>Optional solo missions · external sites</summary>
+          <p>
+            Six built-in games are always available. Select only sites you have
+            reviewed for your class. External games open separately after three
+            correct answers. They may include ads, community features, downloads
+            or mature themes. Students record their own results. Arcade cannot
+            control other sites.
+          </p>
+          {Object.entries(optionalGames).map(([id, title]) => (
+            <label style={{ display: "block" }} key={id}>
+              <input type="checkbox" name="mission" value={id} /> {title}
+            </label>
+          ))}
+        </details>
         <button disabled={busy}>Assign</button>
       </form>
       {error && <p role="alert">{error}</p>}
@@ -136,8 +202,12 @@ export default function ArcadePanel({
           </p>
           <strong>{selected.code}</strong> · <a href={link}>{link}</a>
           <p>
-            Goal {selected.goal}% · {rows.length} synced players · Self-reported
-            practice only
+            Goal {selected.goal}% · {selected.minCorrect} correct ·{" "}
+            {selected.dueAt && (
+              <>Due {new Date(selected.dueAt).toLocaleString()} · </>
+            )}{" "}
+            {selected.missions?.length ?? 0} optional missions · {rows.length}{" "}
+            synced players · Self-reported practice only
           </p>
           <button
             disabled={busy}
@@ -145,25 +215,46 @@ export default function ArcadePanel({
           >
             Refresh progress
           </button>
+          <label style={{ marginLeft: 12 }}>
+            <input
+              type="checkbox"
+              checked={ranked}
+              onChange={(event) => rank(event.target.checked)}
+            />{" "}
+            Show class leaderboard by mastery, then accuracy
+          </label>
           <table style={{ width: "100%", textAlign: "left" }}>
             <thead>
               <tr>
                 <th>Alias</th>
                 <th>Correct / attempts</th>
                 <th>Mastery</th>
+                <th>Last game</th>
+                <th>Missions</th>
                 <th>Last sync</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
+              {results.map((r, i) => (
                 <tr key={i}>
-                  <td>{r.alias}</td>
                   <td>
-                    {r.correct} / {r.attempts}
+                    {ranked ? i + 1 + ". " : ""}
+                    {r.alias}
                   </td>
                   <td>
-                    {r.mastery}% {r.mastery >= selected.goal && "✓"}
+                    {r.correct} / {r.attempts}{" "}
+                    {r.attempts > 0 && (
+                      <>({Math.round((100 * r.correct) / r.attempts)}%)</>
+                    )}
                   </td>
+                  <td>
+                    {r.mastery}%{" "}
+                    {r.mastery >= selected.goal &&
+                      r.correct >= selected.minCorrect &&
+                      "✓"}
+                  </td>
+                  <td>{r.lastGame || "—"}</td>
+                  <td>{r.missionsDone}</td>
                   <td>{new Date(r.updatedAt).toLocaleString()}</td>
                 </tr>
               ))}

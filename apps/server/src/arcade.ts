@@ -3,6 +3,26 @@ import type { Express, RequestHandler, Request } from "express";
 import type { PrismaClient } from "@prisma/client";
 import type { QuizSet, TeacherUser } from "@quizstrike/shared";
 
+// Public IDs only. No arbitrary URL from a request or saved game is launched.
+const titles: Record<string, string> = {
+  keep: "Beacon Keep",
+  reef: "Reef Log",
+  tiles: "Tile Orchard",
+  race: "Slipstream Rally",
+  trail: "Sky Post",
+  island: "Lantern Isles",
+  tux: "SuperTux",
+  xmoto: "X-Moto",
+  rota: "ROTA",
+  dungeon: "Shattered Pixel Dungeon",
+  numbers: "2048",
+  trains: "OpenTTD",
+  room: "A Dark Room",
+  bubbles: "Frozen Bubble",
+  rocks: "Rocks’n’Diamonds",
+  hyper: "HyperRogue",
+};
+const optional = Object.keys(titles).slice(6);
 const owner = (req: Request) =>
   (req as Request & { user: TeacherUser }).user.id;
 const count = (n: unknown): n is number =>
@@ -29,6 +49,21 @@ export function registerArcade(
   app.post(path, auth, async (req, res) => {
     const set = sets.get(req.body?.id);
     const goal = req.body?.goal;
+    const { missions = [], minCorrect = 0, dueAt = null } = req.body ?? {};
+    if (
+      !Array.isArray(missions) ||
+      missions.length > optional.length ||
+      missions.some((id) => !optional.includes(id)) ||
+      !count(minCorrect) ||
+      minCorrect > 500 ||
+      (dueAt !== null &&
+        (typeof dueAt !== "string" || !Number.isFinite(Date.parse(dueAt))))
+    ) {
+      res
+        .status(400)
+        .json({ error: "Check the game list, deadline and practice goal." });
+      return;
+    }
     if (
       !set ||
       set.teacherId !== owner(req) ||
@@ -38,12 +73,9 @@ export function registerArcade(
       goal < 1 ||
       goal > 100
     ) {
-      res
-        .status(400)
-        .json({
-          error:
-            "Choose your own non-empty study set and a goal from 1 to 100%.",
-        });
+      res.status(400).json({
+        error: "Choose your own non-empty study set and a goal from 1 to 100%.",
+      });
       return;
     }
     const questions = set.questions.map((q) => ({
@@ -56,6 +88,9 @@ export function registerArcade(
       data: {
         code: randomBytes(5).toString("hex").toUpperCase(),
         teacherId: owner(req),
+        missions: [...new Set<string>(missions)],
+        minCorrect,
+        dueAt: dueAt ? new Date(dueAt) : null,
         questions,
         title: set.title,
         goal,
@@ -69,7 +104,15 @@ export function registerArcade(
       await db.arcadeUnit.findMany({
         where: { teacherId: owner(req) },
         orderBy: { createdAt: "desc" },
-        select: { code: true, title: true, goal: true, createdAt: true },
+        select: {
+          code: true,
+          title: true,
+          goal: true,
+          missions: true,
+          minCorrect: true,
+          dueAt: true,
+          createdAt: true,
+        },
       }),
     );
   });
@@ -92,13 +135,21 @@ export function registerArcade(
     }
     res.json(
       unit.saves.map(({ alias, updatedAt, state }) => {
-        const { attempts, correct, streaks } = state as {
+        const { attempts, correct, streaks, lastGame, quests } = state as {
+          lastGame?: string;
+          quests?: Record<string, { completed?: number }>;
           attempts: number;
           correct: number;
           streaks: number[];
         };
         return {
           alias,
+          lastGame:
+            lastGame && Object.hasOwn(titles, lastGame) ? titles[lastGame] : "",
+          missionsDone: unit.missions.reduce((sum, id) => {
+            const n = quests?.[id]?.completed;
+            return sum + (count(n) ? n : 0);
+          }, 0),
           updatedAt,
           attempts,
           correct,
@@ -138,7 +189,14 @@ export function registerArcade(
     if (state === undefined) {
       const unit = await db.arcadeUnit.findUnique({
         where: { code },
-        select: { title: true, questions: true, goal: true },
+        select: {
+          title: true,
+          questions: true,
+          goal: true,
+          missions: true,
+          minCorrect: true,
+          dueAt: true,
+        },
       });
       if (!unit) {
         res.sendStatus(404);

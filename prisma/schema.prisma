@@ -972,6 +972,9 @@ model TournamentAuditEvent {
 }
 
 model ArcadeUnit {
+  missions String[] @default([])
+  minCorrect Int @default(0)
+  dueAt DateTime?
   code String @id
   teacherId String
   teacher User @relation(fields: [teacherId], references: [id], onDelete: Cascade)
