@@ -15,3 +15,11 @@ IndexedDB holds saves, questions and device credentials. Only the shell is cache
 ## Verification
 
 Run node --test scripts/arcade/games.test.mjs. Test a text set with at least two questions, two different teachers, wrong and correct answers, switching games, offline reload, reconnection, restoration from a clean profile, dashboard refresh and deletion. Confirm the school browser permits persistent site data and service workers. Check Render metrics during a real class before retiring any older modes.
+
+## Action games
+
+The last three entries in the save array are Slipstream Rally, Sky Post and Lantern Isles. Existing slots retain their original positions. The chooser draws previews of saved games. Keep that save order stable when changing the visual layout.
+
+- Racing and platforming use 20 seconds of active play per ticket. Two tickets are awarded per correct answer. Unused time carries over. Losing focus pauses the simulation. Local checkpoints run every two active seconds and at pauses.
+- Lantern Isles grants 12 successful edits or crafting actions per ticket. Switching islands, rotating and selecting materials are free. The three 11×11 maps have an eight-block height limit.
+- All scripts are included in the scoped offline shell. No game engine, artwork, music or SDK downloads are required. Run node --test scripts/arcade/*.test.mjs for both game suites.

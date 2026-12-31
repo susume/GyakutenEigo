@@ -178,3 +178,55 @@ button {
 .sea {
   background: linear-gradient(#5683ce, #86e4eb 60%, #107093 61%);
 }
+.screen,
+.cover {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  touch-action: none;
+}
+.pads:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.pads button {
+  flex: 1;
+  padding: 12px 7px;
+  touch-action: none;
+  user-select: none;
+  background: #d4ecff;
+}
+.pads button:active {
+  background: #fdb874;
+}
+.card:nth-child(4) {
+  background: linear-gradient(140deg, #a03464, #512572);
+}
+.card:nth-child(5) {
+  background: linear-gradient(140deg, #135891, #19405a);
+}
+.card:nth-child(6) {
+  background: linear-gradient(140deg, #207452, #14425c);
+}
+@media (max-width: 550px) {
+  .panel:has(.screen) {
+    padding: 7px;
+  }
+  .pads button {
+    font-size: 15px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .screen {
+    width: auto;
+    max-height: 55vh;
+    max-width: 100%;
+    margin: auto;
+  }
+}
+.cover,
+.screen:not(.live) {
+  touch-action: pan-y;
+}

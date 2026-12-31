@@ -1,8 +1,16 @@
 // Scope restricted to /arcade/. Never cache APIs, teacher pages or unit links.
-const cacheName = "gyakuten-arcade-1";
-const shell = ["./", "style.css", "app.js", "games.js"].map(
-  (p) => new URL(p, self.registration.scope).href,
-);
+const cacheName = "gyakuten-arcade-2";
+const shell = [
+  "./",
+  "style.css",
+  "app.js",
+  "games.js",
+  "paint.js",
+  "play.js",
+  "race.js",
+  "trail.js",
+  "island.js",
+].map((p) => new URL(p, self.registration.scope).href);
 self.oninstall = (e) =>
   e.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(shell)));
 self.onactivate = (e) =>

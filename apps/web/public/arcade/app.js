@@ -1,4 +1,7 @@
+import { action, mount, preview } from "./play.js";
 import { games } from "./games.js";
+games.push(...action);
+let unmount;
 const $ = (id) => document.getElementById(id);
 const main = $("main");
 const local = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -174,6 +177,9 @@ document.querySelector("form").onsubmit = async (e) => {
     };
     const world = await storage("world:" + key);
     if (world && world.played > state.played) Object.assign(state, world);
+    games.forEach((g, i) => {
+      state.games[i] ??= g.start();
+    });
     if ($("remember").checked) await storage(profile, key);
     else if (remembered) await storage(profile, "");
     dirty = !!saved?.dirty || !record;
@@ -194,6 +200,8 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 function render(message = "") {
+  unmount?.();
+  unmount = undefined;
   main.replaceChildren();
   const nav = add(main, "nav");
   add(nav, "small", alias + "　/　" + code);
@@ -233,7 +241,7 @@ function render(message = "") {
     add(
       main,
       "p",
-      "Each correct answer earns 2 turns. Answer each item correctly twice in a row to master it.",
+      "Each correct answer earns 2 tickets. Answer each item correctly twice in a row to master it.",
     );
     const grid = add(main, "div", "", "grid");
     games.forEach((g, i) => {
@@ -246,7 +254,10 @@ function render(message = "") {
         },
         "card",
       );
-      add(card, "span", g.art, "art");
+      if (g.draw) {
+        card.style.order = "-1";
+        preview(card, g, state.games[i]);
+      } else add(card, "span", g.art, "art");
       add(card, "h2", g.title);
       add(card, "div", g.intro);
       add(card, "small", g.score(state.games[i]) + " →");
@@ -275,6 +286,16 @@ function render(message = "") {
     },
     "quiet",
   );
+  if (g.draw) {
+    unmount = mount(g, world, panel, state, change, () => {
+      unmount?.();
+      unmount = undefined;
+      panel.remove();
+      quiz();
+      main.lastElementChild.scrollIntoView({ block: "center" });
+    });
+    return;
+  }
   add(panel, "small", g.score(world));
   if (active === 0) {
     add(
