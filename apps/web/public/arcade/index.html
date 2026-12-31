@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gyakuten Arcade</title>
+  <link rel="stylesheet" href="./style.css" />
+  <header>
+    <a href="./">✦ GYAKUTEN <b>ARCADE</b></a
+    ><small id="status" role="status"></small>
+  </header>
+  <main id="main">
+    <section id="join">
+      <small>ENGLISH PRACTICE　/　英語練習</small>
+      <h1>Pick your game.</h1>
+      <p>
+        Enter your teacher’s code to begin. <br />先生のコードを入力しよう。
+      </p>
+      <form>
+        <label
+          >Assignment code · コード<input
+            id="code"
+            required
+            maxlength="10"
+            pattern="[a-fA-F0-9]{10}"
+            autocomplete="off"
+        /></label>
+        <label
+          >Class alias · ニックネーム<input
+            id="alias"
+            required
+            maxlength="20"
+            placeholder="S12"
+            autocomplete="off"
+        /></label>
+        <label
+          >Recovery key · 復元キー (optional)<input
+            id="key"
+            maxlength="32"
+            autocomplete="off"
+            placeholder="Leave blank on first visit"
+        /></label>
+        <label
+          ><input type="checkbox" id="remember" /> Remember on my personal
+          device</label
+        >
+        <button>Enter arcade →</button>
+      </form>
+      <p id="error" role="alert"></p>
+    </section>
+  </main>
+  <script type="module" src="./app.js"></script>
+</html>

@@ -196,6 +196,7 @@ export default function App({ initialPath }: { initialPath?: string }) {
               {mode === "quizStrike" && !teacher ? (
                 <>
                   <button onClick={() => { setTeacherAuthMode("signup"); navigateTo("/quiz-strike/teacher/home", "teacher"); }}>{t("Create a teacher account")}</button>
+                  <a href="/arcade/">Arcade</a>
                   <button onClick={() => navigateTo("/join", "student")}>{t("Join with code")}</button>
                   <button onClick={openSpeakingPractice}>
                     <Mic size={18} aria-hidden="true" />{t("Speaking Practice")}</button>
@@ -206,6 +207,7 @@ export default function App({ initialPath }: { initialPath?: string }) {
                   <Play size={18} aria-hidden="true" />
                   QuizStrike
                 </button>
+                <a href="/arcade/">Arcade</a>
                 <button className={mode === "student" ? "active" : ""} onClick={() => navigateTo("/join", "student")}>
                   <DoorOpen size={18} aria-hidden="true" />{t("Join with code")}</button>
                 <button onClick={openSpeakingPractice}>

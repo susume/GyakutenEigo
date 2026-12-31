@@ -1,3 +1,4 @@
+import { registerArcade } from "./arcade.js";
 import { getZeusCycle, getZeusStrikeRecovery, startZeusGreen, getZeusLight, isZeusStopEnforced, ZEUS_STOP_GRACE_MS, ZEUS_RESTART_GUARD_MS, ZEUS_STRIKE_VISIBLE_MS, ZEUS_SUMMIT_CHECKPOINT_COUNT, ZEUS_SUMMIT_SURFACE_INDEX, ZEUS_SUMMIT_PROGRESS } from "@quizstrike/shared";
 import "dotenv/config";
 import compression from "compression";
@@ -2782,6 +2783,7 @@ const teacherLibraryRouteDependencies: TeacherLibraryRouteDependencies = {
   stampSession: stampTeacherSession
 };
 
+registerArcade(app, prisma, quizSets, requireTeacher);
 registerTeacherDashboardRoute(app, teacherLibraryRouteDependencies);
 registerFolderRoutes(app, teacherLibraryRouteDependencies);
 
