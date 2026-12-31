@@ -972,6 +972,7 @@ model TournamentAuditEvent {
 }
 
 model ArcadeUnit {
+  pace String @default("balanced")
   missions String[] @default([])
   minCorrect Int @default(0)
   dueAt DateTime?

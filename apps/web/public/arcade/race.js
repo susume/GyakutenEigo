@@ -58,7 +58,7 @@ function step(w, k, press, dt) {
     gate % 20 !== 0 &&
     Math.abs(w.x - lane(gate, w.track * 54)) < 0.27
   ) {
-    if (gate % 3) w.charge = Math.min(4, w.charge + 1);
+    if (gate % 3) w.charge = Math.max(w.charge, Math.min(4, w.charge + 1));
     else w.hit = 0.7;
   }
   w.bots.forEach((d, i) => {
@@ -217,11 +217,12 @@ export const race = {
     ["ArrowDown", "Brake"],
     ["Space", "Turbo"],
   ],
-  help: "Auto throttle · ← → steer, ↓ brake, Space boosts. Collect blue orbs. Avoid cones and the verge. One ticket buys 20 seconds. Esc pauses.",
+  help: "Auto throttle · ← → steer, ↓ brake, Space boosts. Collect blue orbs. Avoid cones and the verge. Esc pauses.",
   score: (w) => tracks[w.track][0] + " · " + w.wins + " wins",
   finished: (w) => w.d >= finish,
   next(w) {
     Object.assign(w, start(), {
+      charge: Math.max(1, w.charge),
       track: (w.track + 1) % 3,
       wins: w.wins,
       best: w.best,

@@ -7,124 +7,116 @@ export const catalog = [
   ["trail", "Sky Post", "Five islands · One courier", "🌄"],
   ["island", "Lantern Isles", "Mine · craft · build", "🏝️"],
 ].map(([id, title, intro, art]) => ({ id, title, intro, art }));
-export const missions = [
-  [
-    "tux",
-    "SuperTux",
-    "🐧",
-    "https://play.supertux.org/",
-    "Reach the end of a level. Which obstacle did you jump over?",
-    "I jumped over ...",
-  ],
-  [
-    "xmoto",
-    "X-Moto",
-    "🏍️",
-    "https://js.xmoto.io/",
-    "Try a track twice. What did you change?",
-    "On my second try, I ...",
-  ],
-  [
-    "rota",
-    "ROTA",
-    "🧩",
-    "https://harmonymonroe.itch.io/rota",
-    "Solve a puzzle and describe where you moved a block.",
-    "I moved the block ...",
-  ],
-  [
-    "dungeon",
-    "Shattered Pixel Dungeon",
-    "🗝️",
-    "https://github.com/00-Evan/shattered-pixel-dungeon/releases/latest",
-    "Explore a room and describe one item you found.",
-    "I found ... It can ...",
-    "Download",
-  ],
-  [
-    "numbers",
-    "2048",
-    "🔢",
-    "https://play2048.co/",
-    "Combine matching tiles. Say your biggest number in English.",
-    "My largest tile was ...",
-  ],
-  [
-    "trains",
-    "OpenTTD",
-    "🚂",
-    "https://www.openttd.org/downloads/openttd-releases/latest",
-    "Connect two stops in a single-player map. What does your route carry?",
-    "My route takes ... from ... to ...",
-    "Download",
-  ],
-  [
-    "room",
-    "A Dark Room",
-    "🔥",
-    "https://adarkroom.doublespeakgames.com/",
-    "Collect a resource. Explain how you used it.",
-    "I needed ... to ...",
-  ],
-  [
-    "bubbles",
-    "Frozen Bubble",
-    "🫧",
-    "https://dchau360.itch.io/frozenbubble2",
-    "Choose single player. Describe two colours you matched.",
-    "I matched ... and ...",
-  ],
-  [
-    "rocks",
-    "Rocks’n’Diamonds",
-    "💎",
-    "https://www.artsoft.org/rocksndiamonds/play/",
-    "Find a gem. Explain how to get there.",
-    "Go ... and then ...",
-  ],
-  [
-    "hyper",
-    "HyperRogue",
-    "🧭",
-    "https://roguetemple.com/z/hyper/online.php",
-    "Explore the demo. Compare two places you visited.",
-    "The first place was ... but the second was ...",
-    "Demo",
-  ],
-].map(([id, title, art, url, task, prompt, type = "Browser"]) => ({
-  id,
-  title,
-  art,
-  url,
-  task,
-  prompt,
-  type,
-}));
-export function badges(s) {
+// Rewards are stored with each game. The two timed games measure active seconds.
+const modes = {
+  intensive: { repeats: 3, amount: [1, 1, 3, 10, 10, 6], bonus: 1 },
+  balanced: { repeats: 2, amount: [2, 2, 5, 20, 20, 12], bonus: 2 },
+  relaxed: { repeats: 2, amount: [4, 4, 8, 40, 40, 24], bonus: 3 },
+};
+export const modeFor = (unit) => modes[unit.pace] ?? modes.balanced;
+export const names = [
+  "orders",
+  "bait",
+  "moves",
+  "seconds of fuel",
+  "seconds of flight",
+  "build actions",
+];
+export const mastered = (unit, s) =>
+  s.streaks.filter((x) => x >= modeFor(unit).repeats).length;
+export function completed(unit, s) {
+  return (
+    s.correct >= (unit.minCorrect || 0) &&
+    mastered(unit, s) * 100 >= unit.goal * s.streaks.length
+  );
+}
+export function badges(s, unit = {}) {
   return [
     [s.correct >= 1, "First answer"],
     [s.bestRun >= 5, "Five in a row"],
     [s.correct >= 25, "25 correct"],
-    [s.streaks.every((x) => x === 2), "Unit mastered"],
+    [mastered(unit, s) === s.streaks.length, "Unit mastered"],
   ]
     .filter(([earned]) => earned)
     .map(([, name]) => name);
 }
-export function completed(unit, state) {
-  return (
-    state.correct >= (unit.minCorrect || 0) &&
-    state.streaks.filter((n) => n === 2).length * 100 >=
-      unit.goal * state.streaks.length
-  );
-}
-export function recordAnswer(state, index, ok, quest) {
+export function recordAnswer(state, index, ok, unit = {}, slot) {
+  const mode = modeFor(unit);
   state.attempts++;
   state.run = ok ? (state.run || 0) + 1 : 0;
   state.bestRun = Math.max(state.bestRun || 0, state.run);
-  if (ok) {
-    state.correct++;
-    state.tickets += 2;
-    if (quest) quest.progress = Math.min(3, quest.progress + 1);
+  state.streaks[index] = ok
+    ? Math.min(mode.repeats, state.streaks[index] + 1)
+    : 0;
+  if (!ok) return "";
+  state.correct++;
+  const bonus = state.run % 3 === 0 ? mode.bonus : 0;
+  if (slot === undefined) {
+    state.reserve = (state.reserve || 0) + 1;
+    if (bonus) state.reserve += 1;
+    return bonus ? "+2 saved answers · Streak bonus!" : "+1 saved answer";
   }
-  state.streaks[index] = ok ? Math.min(2, state.streaks[index] + 1) : 0;
+  const w = state.games[slot];
+  const amount = mode.amount[slot];
+  w.fuel = (w.fuel || 0) + amount;
+  let extra = "";
+  if (bonus) {
+    switch (slot) {
+      case 0:
+        w.bows += bonus;
+        extra = "archers";
+        break;
+      case 1:
+        w.lures = (w.lures || 0) + bonus;
+        extra = "rare lures";
+        break;
+      case 2:
+        w.undos = (w.undos || 0) + bonus;
+        extra = "undos";
+        break;
+      case 3:
+        w.charge += bonus;
+        extra = "turbo charges";
+        break;
+      case 4:
+        w.stars += bonus;
+        extra = "stars";
+        break;
+      case 5:
+        w.stock[4] += bonus;
+        extra = "amber";
+        break;
+    }
+  }
+  return (
+    "+" +
+    amount +
+    " " +
+    names[slot] +
+    (bonus ? " · Streak bonus +" + bonus + " " + extra : "")
+  );
+}
+// A banked practice answer pays for one refill. Older saves may still have
+// tickets, each worth one original turn, 20 seconds, or 12 building actions.
+export function refill(state, unit, slot) {
+  const w = state.games[slot];
+  if (w.fuel > 0) return true;
+  if (state.reserve > 0) {
+    state.reserve--;
+    w.fuel = modeFor(unit).amount[slot];
+  } else if (state.tickets > 0) {
+    state.tickets--;
+    w.fuel = [1, 1, 1, 20, 20, 12][slot];
+  } else return false;
+  return true;
+}
+
+// Cross-unit worlds carry the actual game, but each unit funds its own turns.
+export function resumeWorld(state, world) {
+  if (!world || world.played <= state.played) return false;
+  state.games = world.games.map((game, i) =>
+    game ? { ...game, fuel: state.games[i]?.fuel ?? 0 } : null,
+  );
+  state.played = world.played;
+  return true;
 }

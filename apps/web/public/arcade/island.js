@@ -184,5 +184,5 @@ export const island = {
     ["KeyN", "Island"],
   ],
   score: (w) => w.placed + " placed · " + w.crafted + " crafted",
-  help: "Tap a column to mine its top block. Cycle Build to choose a material, then tap to stack. Craft a lamp with two wood and one amber. Rotate to uncover hidden blocks. One ticket buys 12 actions.",
+  help: "Tap a column to mine its top block. Cycle Build to choose a material, then tap to stack. Craft a lamp with two wood and one amber. Rotate to uncover hidden blocks.",
 };

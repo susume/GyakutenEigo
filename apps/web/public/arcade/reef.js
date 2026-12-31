@@ -9,7 +9,8 @@ export const reef = {
   view: (g) =>
     species.map((s, i) => (g.fish[i] ? s + " ×" + g.fish[i] : "❔")).join("　"),
   turn(g, a) {
-    const i = a * 2 + Number(Math.random() < 0.3);
+    const i = a * 2 + Number(g.lures > 0 || Math.random() < 0.3);
+    if (g.lures > 0) g.lures--;
     g.casts++;
     g.fish[i]++;
     return (

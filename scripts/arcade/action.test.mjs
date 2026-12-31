@@ -8,8 +8,10 @@ test("three full circuits, finite turbo, saved records and course rollover", () 
   let w = race.start();
   for (let i = 0; i < 3; i++) {
     assert.equal(w.track, i);
+    const initialCharge = w.charge;
+    assert.ok(initialCharge >= 1);
     race.step(w, new Set(), new Set(["Space"]), 1 / 120);
-    assert.equal(w.charge, 0);
+    assert.equal(w.charge, initialCharge - 1);
     for (let frame = 0; frame < 20000 && !race.finished(w); frame++) {
       const keys = new Set(
         w.x > 0.05 ? ["ArrowLeft"] : w.x < -0.05 ? ["ArrowRight"] : [],

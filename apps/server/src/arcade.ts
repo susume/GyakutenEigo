@@ -11,18 +11,7 @@ const titles: Record<string, string> = {
   race: "Slipstream Rally",
   trail: "Sky Post",
   island: "Lantern Isles",
-  tux: "SuperTux",
-  xmoto: "X-Moto",
-  rota: "ROTA",
-  dungeon: "Shattered Pixel Dungeon",
-  numbers: "2048",
-  trains: "OpenTTD",
-  room: "A Dark Room",
-  bubbles: "Frozen Bubble",
-  rocks: "Rocks’n’Diamonds",
-  hyper: "HyperRogue",
 };
-const optional = Object.keys(titles).slice(6);
 const owner = (req: Request) =>
   (req as Request & { user: TeacherUser }).user.id;
 const count = (n: unknown): n is number =>
@@ -49,11 +38,9 @@ export function registerArcade(
   app.post(path, auth, async (req, res) => {
     const set = sets.get(req.body?.id);
     const goal = req.body?.goal;
-    const { missions = [], minCorrect = 0, dueAt = null } = req.body ?? {};
+    const { pace = "balanced", minCorrect = 0, dueAt = null } = req.body ?? {};
     if (
-      !Array.isArray(missions) ||
-      missions.length > optional.length ||
-      missions.some((id) => !optional.includes(id)) ||
+      !["intensive", "balanced", "relaxed"].includes(pace) ||
       !count(minCorrect) ||
       minCorrect > 500 ||
       (dueAt !== null &&
@@ -61,7 +48,7 @@ export function registerArcade(
     ) {
       res
         .status(400)
-        .json({ error: "Check the game list, deadline and practice goal." });
+        .json({ error: "Check the pace, deadline and practice goal." });
       return;
     }
     if (
@@ -88,7 +75,7 @@ export function registerArcade(
       data: {
         code: randomBytes(5).toString("hex").toUpperCase(),
         teacherId: owner(req),
-        missions: [...new Set<string>(missions)],
+        pace,
         minCorrect,
         dueAt: dueAt ? new Date(dueAt) : null,
         questions,
@@ -108,7 +95,7 @@ export function registerArcade(
           code: true,
           title: true,
           goal: true,
-          missions: true,
+          pace: true,
           minCorrect: true,
           dueAt: true,
           createdAt: true,
@@ -135,9 +122,9 @@ export function registerArcade(
     }
     res.json(
       unit.saves.map(({ alias, updatedAt, state }) => {
-        const { attempts, correct, streaks, lastGame, quests } = state as {
+        const { attempts, correct, streaks, lastGame, bestRun } = state as {
           lastGame?: string;
-          quests?: Record<string, { completed?: number }>;
+          bestRun?: number;
           attempts: number;
           correct: number;
           streaks: number[];
@@ -146,15 +133,15 @@ export function registerArcade(
           alias,
           lastGame:
             lastGame && Object.hasOwn(titles, lastGame) ? titles[lastGame] : "",
-          missionsDone: unit.missions.reduce((sum, id) => {
-            const n = quests?.[id]?.completed;
-            return sum + (count(n) ? n : 0);
-          }, 0),
+          bestRun: count(bestRun) ? bestRun : 0,
           updatedAt,
           attempts,
           correct,
           mastery: Math.floor(
-            (100 * streaks.filter((n) => n === 2).length) / streaks.length,
+            (100 *
+              streaks.filter((n) => n >= (unit.pace === "intensive" ? 3 : 2))
+                .length) /
+              streaks.length,
           ),
         };
       }),
@@ -193,7 +180,7 @@ export function registerArcade(
           title: true,
           questions: true,
           goal: true,
-          missions: true,
+          pace: true,
           minCorrect: true,
           dueAt: true,
         },
@@ -218,7 +205,7 @@ export function registerArcade(
       !count(correct) ||
       correct > attempts ||
       !Array.isArray(streaks) ||
-      !streaks.every((n) => count(n) && n <= 2) ||
+      !streaks.every((n) => count(n) && n <= 3) ||
       JSON.stringify(state).length > 32000
     ) {
       res.sendStatus(400);

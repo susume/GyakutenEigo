@@ -208,7 +208,7 @@ export const trail = {
     ["Space", "Jump"],
     ["KeyR", "Reset"],
   ],
-  help: "← → run · Space jumps · R returns to your checkpoint. Bounce on berry bugs from above. Reach the red pennant. 20 seconds per ticket.",
+  help: "← → run · Space jumps · R returns to your checkpoint. Bounce on berry bugs from above. Reach the red pennant.",
   score: (w) => "Stage " + (w.level + 1) + "/5 · " + w.stars + " banked",
   finished: (w) => w.cleared,
   next(w) {

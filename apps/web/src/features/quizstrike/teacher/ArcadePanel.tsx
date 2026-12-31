@@ -2,22 +2,33 @@ import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { api } from "../../../api/client";
 
-const optionalGames = {
-  tux: "SuperTux",
-  xmoto: "X-Moto",
-  rota: "ROTA",
-  dungeon: "Shattered Pixel Dungeon (download)",
-  numbers: "2048",
-  trains: "OpenTTD (download)",
-  room: "A Dark Room",
-  bubbles: "Frozen Bubble",
-  rocks: "Rocks’n’Diamonds",
-  hyper: "HyperRogue (demo)",
+const modes = {
+  intensive: {
+    label: "Intensive",
+    goal: 100,
+    seconds: 10,
+    repeats: 3,
+    bonus: "Small",
+  },
+  balanced: {
+    label: "Balanced",
+    goal: 80,
+    seconds: 20,
+    repeats: 2,
+    bonus: "Standard",
+  },
+  relaxed: {
+    label: "Relaxed",
+    goal: 60,
+    seconds: 40,
+    repeats: 2,
+    bonus: "Large",
+  },
 };
 type Unit = {
   minCorrect: number;
   dueAt: string | null;
-  missions: string[];
+  pace: keyof typeof modes;
   code: string;
   title: string;
   goal: number;
@@ -25,7 +36,7 @@ type Unit = {
 type Row = {
   alias: string;
   lastGame: string;
-  missionsDone: number;
+  bestRun: number;
   attempts: number;
   correct: number;
   mastery: number;
@@ -38,6 +49,7 @@ export default function ArcadePanel({
 }: {
   sets: readonly { id: string; title: string }[];
 }) {
+  const [pace, setPace] = useState<keyof typeof modes>("balanced");
   const [units, list] = useState<Unit[]>([]);
   const [selected, select] = useState<Unit>();
   const [rows, report] = useState<Row[]>([]);
@@ -97,8 +109,9 @@ export default function ArcadePanel({
         Gyakuten Arcade · Assign independent practice
       </summary>
       <p>
-        Choose a text study set. Students can switch games. Two consecutive
-        correct answers per item count as mastery.
+        Choose a text study set. Students can switch games. Each correct answer
+        earns resources in the selected game. Every third correct answer in a
+        row earns a bonus.
       </p>
       <form
         style={{ display: "flex", gap: 12, flexWrap: "wrap" }}
@@ -110,7 +123,7 @@ export default function ArcadePanel({
               method: "POST",
               body: JSON.stringify({
                 id: form.get("set"),
-                missions: form.getAll("mission"),
+                pace,
                 minCorrect: Number(form.get("minimum")),
                 dueAt: form.get("due")
                   ? new Date(String(form.get("due"))).toISOString()
@@ -136,6 +149,24 @@ export default function ArcadePanel({
           ))}
         </select>
         <label>
+          Practice pace{" "}
+          <select
+            value={pace}
+            onChange={(e) => setPace(e.target.value as keyof typeof modes)}
+          >
+            {Object.entries(modes).map(([id, m]) => (
+              <option value={id} key={id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span style={{ flexBasis: "100%" }}>
+          {modes[pace].seconds} seconds per answer in timed games ·{" "}
+          {modes[pace].repeats} consecutive correct answers per item ·{" "}
+          {modes[pace].bonus} bonuses
+        </span>
+        <label>
           Goal %{" "}
           <input
             name="goal"
@@ -143,7 +174,8 @@ export default function ArcadePanel({
             min="1"
             max="100"
             required
-            defaultValue={80}
+            key={pace}
+            defaultValue={modes[pace].goal}
           />
         </label>
         <label>
@@ -160,21 +192,6 @@ export default function ArcadePanel({
         <label>
           Due (optional, local time) <input type="datetime-local" name="due" />
         </label>
-        <details style={{ flexBasis: "100%" }}>
-          <summary>Optional solo missions · external sites</summary>
-          <p>
-            Six built-in games are always available. Select only sites you have
-            reviewed for your class. External games open separately after three
-            correct answers. They may include ads, community features, downloads
-            or mature themes. Students record their own results. Arcade cannot
-            control other sites.
-          </p>
-          {Object.entries(optionalGames).map(([id, title]) => (
-            <label style={{ display: "block" }} key={id}>
-              <input type="checkbox" name="mission" value={id} /> {title}
-            </label>
-          ))}
-        </details>
         <button disabled={busy}>Assign</button>
       </form>
       {error && <p role="alert">{error}</p>}
@@ -206,8 +223,8 @@ export default function ArcadePanel({
             {selected.dueAt && (
               <>Due {new Date(selected.dueAt).toLocaleString()} · </>
             )}{" "}
-            {selected.missions?.length ?? 0} optional missions · {rows.length}{" "}
-            synced players · Self-reported practice only
+            {modes[selected.pace ?? "balanced"].label} · {rows.length} synced
+            players · Self-reported practice only
           </p>
           <button
             disabled={busy}
@@ -230,7 +247,7 @@ export default function ArcadePanel({
                 <th>Correct / attempts</th>
                 <th>Mastery</th>
                 <th>Last game</th>
-                <th>Missions</th>
+                <th>Best streak</th>
                 <th>Last sync</th>
               </tr>
             </thead>
@@ -254,7 +271,7 @@ export default function ArcadePanel({
                       "✓"}
                   </td>
                   <td>{r.lastGame || "—"}</td>
-                  <td>{r.missionsDone}</td>
+                  <td>{r.bestRun}</td>
                   <td>{new Date(r.updatedAt).toLocaleString()}</td>
                 </tr>
               ))}

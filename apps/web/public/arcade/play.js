@@ -7,7 +7,7 @@ export function preview(parent, game, world) {
   game.draw(canvas.getContext("2d"), world, true);
 }
 
-export function mount(game, w, panel, state, save, ask) {
+export function mount(game, w, panel, state, save, ask, refill, reward) {
   const stop = new AbortController();
   const keys = new Set(),
     tapped = new Set();
@@ -32,7 +32,7 @@ export function mount(game, w, panel, state, save, ask) {
   controls.className = "pads";
   const menu = node("nav"),
     start = node("button", "", menu),
-    earn = node("button", "Practice +2", menu);
+    earn = node("button", "Practise · " + reward, menu);
   earn.className = "quiet";
   node("p", game.help);
   function listen(target, type, fn) {
@@ -59,17 +59,16 @@ export function mount(game, w, panel, state, save, ask) {
         : "") +
       " · " +
       (game.build ? w.fuel + " moves" : Math.ceil(w.fuel) + "s") +
-      " · 🎟 " +
-      state.tickets;
+      " · " +
+      reward +
+      " per answer";
     start.textContent = running
       ? "Pause"
       : game.finished?.(w)
         ? "Next course"
         : w.fuel > 0
           ? "Resume"
-          : state.tickets
-            ? "Play · 1 ticket"
-            : "Get tickets";
+          : "Answer to play";
     controls.hidden = !running;
     if (!running) canvas.classList.remove("live");
     else canvas.classList.add("live");
@@ -93,7 +92,12 @@ export function mount(game, w, panel, state, save, ask) {
         game.step(w, keys, tapped, step);
         tapped.clear();
         w.fuel = Math.max(0, w.fuel - step);
-        if (game.finished(w) || !w.fuel) return pause();
+        if (game.finished(w)) return pause();
+        if (!w.fuel && !refill()) {
+          pause();
+          ask();
+          return;
+        }
       }
       elapsed += dt;
       if (elapsed >= 2) {
@@ -106,11 +110,7 @@ export function mount(game, w, panel, state, save, ask) {
   }
   start.onclick = () => {
     if (running) return pause();
-    if (!w.fuel) {
-      if (!state.tickets) return ask();
-      state.tickets--;
-      w.fuel = game.build ? 12 : 20;
-    }
+    if (!refill()) return ask();
     if (game.finished?.(w)) game.next(w);
     running = true;
     last = performance.now();
@@ -126,7 +126,11 @@ export function mount(game, w, panel, state, save, ask) {
   function build(fn) {
     if (!running) return;
     if (fn()) w.fuel--;
-    if (!w.fuel) return pause();
+    if (!w.fuel && !refill()) {
+      pause();
+      ask();
+      return;
+    }
     checkpoint();
     paint();
   }

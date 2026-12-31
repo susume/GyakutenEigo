@@ -264,3 +264,14 @@ details code {
   padding: 10px;
   overflow-wrap: anywhere;
 }
+.question {
+  border-color: #61d5cd;
+  scroll-margin: 16px;
+}
+.question small {
+  display: block;
+  margin-top: 8px;
+}
+.question button + .quiet {
+  margin-left: 6px;
+}
