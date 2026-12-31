@@ -1,0 +1,49 @@
+body{background:#f9fbfd;color:#112a44;font-family:Inter,Arial,'PingFang SC','Microsoft YaHei',sans-serif}
+header{height:76px;border-color:#dce4ec}
+.logo{font:800 22px Arial;letter-spacing:-1px}
+.logo span,.tag,.role{color:#006d65}
+.tag{font-size:13px;letter-spacing:.1em;text-transform:uppercase}
+.tag:before{width:20px}
+.profile{display:grid;grid-template-columns:1.35fr 1fr;grid-template-rows:auto auto;column-gap:8%;padding:54px 0 62px}
+.portrait{grid-column:2;grid-row:1/3;align-self:center;background:#c5eee5;border-radius:30px;transform:rotate(3deg)}
+.portrait img{display:block;width:100%;aspect-ratio:0.9;object-fit:cover;object-position:center 15%;transform:rotate(-3deg);border-radius:28px;box-shadow:0 12px 34px #182d4812}
+.identity{align-self:end}
+.profile .identity h1{font-size:clamp(50px,6vw,80px);letter-spacing:-.06em;line-height:1.06;margin:15px 0 7px}
+.role{font-weight:600;font-size:clamp(19px,2vw,24px);line-height:1.35}
+.bio{align-self:start;font-size:17px}
+.bio p,.approach p{line-height:1.65;margin-top:16px;color:#364b60}
+.qual{color:#48617b;font-size:14px;margin-top:18px;font-weight:600}
+.qual span{padding:0 6px;color:#008478}
+.price{margin:18px 0 13px;line-height:1.25}
+.price strong{font:700 32px Arial;letter-spacing:-1px}
+.btn,.contact,.sample{border-radius:14px}.btn{border-radius:10px}
+.record{display:grid;grid-template-columns:1fr 1.05fr;gap:8%;padding:44px 5%;background:#102d45;color:#fff;border-radius:24px;align-items:start}
+.record .tag,.record time{color:#89e2cd}
+.record h2,.approach h2,h2{letter-spacing:-.035em;line-height:1.2;margin-bottom:18px}
+.record p{color:#d2e2f2;font-size:16px;line-height:1.6}
+.record li{display:flex;align-items:baseline;gap:22px;line-height:1.45;padding:15px 0;border-color:#395368}
+.record li:first-child{padding-top:0}
+.record time{font-weight:bold;font-variant-numeric:tabular-nums}
+.record li strong,.record li span{display:block}
+.record li strong{font-size:19px}
+.record li span{font-size:15px;color:#dae5ed;margin-top:4px}
+.record details{border:0;padding:16px 0 0}
+.record summary{font-size:15px;color:#89e2cd}
+.record details ul{padding-top:16px}
+.approach{display:grid;grid-template-columns:1fr 1.35fr;column-gap:8%;padding:64px 0}
+.approach p{grid-column:2;margin:0 0 14px}
+.approach p:first-of-type{grid-row:1/3;font-size:18px}
+.approach p:last-child{font-size:15px;color:#546b7e}
+.approach h2{align-self:start}
+
+.contact{background:#102d45}
+@media(max-width:800px){
+header{height:66px}.logo{font-size:19px}
+.profile{grid-template-columns:1fr 30%;gap:22px 4%;padding:34px 0}
+.portrait{grid-row:1;grid-column:2;border-radius:17px}.portrait img{border-radius:16px;aspect-ratio:.82}
+.identity{align-self:center}.profile .identity h1{font-size:clamp(29px,8.6vw,56px);margin:10px 0}
+.tag{font-size:11px;letter-spacing:.05em}.identity .tag:before{display:none}.role{font-size:clamp(15px,3.6vw,20px)}
+.bio{grid-column:1/-1;font-size:16px}.bio p:first-child{margin:0}.qual{font-size:13px}
+.record,.approach{display:block}.record{padding:28px 6%;border-radius:18px}.record-head{margin-bottom:24px}.record li{gap:14px}.record li span{font-size:14px}
+.approach{padding:40px 0 28px}.approach p:first-of-type{font-size:16px}
+}
