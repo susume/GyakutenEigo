@@ -41,3 +41,9 @@ Teachers can override the default mastery percentage. Consecutive correct answer
 Every third consecutive correct answer in a game grants extra archers, rare lures, undos, turbo charges, stars or amber. Practising from the library banks a refill for any game, plus one extra refill on every third correct answer in a row. Existing assignments default to Balanced and retain their percentage goal. Each prior ticket remains worth one turn, 20 seconds or 12 building actions.
 
 External missions are retired. The old missions column and historic results remain intact. Update the API before the browser shell, then close old tabs to activate the new service worker. Use the current shell for intensive assignments.
+
+## Solo games
+
+Use /arcade/?demo=1 for no-login practice with sample English and Japanese questions. Practice saves separately on the device and never posts results. Open each game online once before using it offline.
+
+Assigned units use the same five games with the teacher's questions. Play pauses for English at power-ups in Glow Grove and Skywatch 88, between Orchard Guard waves, for Pudding Street supplies and improvements, and every 4, 6 or 9 Prism Drop pieces depending on pace. A missed answer shows the correction before another attempt. Choose a reward to continue. Each game keeps its own progress. The refill table above applies to the six titles under More games.

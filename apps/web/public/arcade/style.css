@@ -275,3 +275,247 @@ details code {
 .question button + .quiet {
   margin-left: 6px;
 }
+.try {
+  display: block;
+  margin: 20px auto;
+  text-align: center;
+  padding: 14px;
+  border: 1px solid #73ecce80;
+  background: #233959;
+  border-radius: 15px;
+}
+.featured {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 22px 0;
+}
+.feature {
+  padding: 0 0 19px;
+  text-align: left;
+  grid-column: span 2;
+  color: #f7f9ff;
+  background: #1b2947;
+  overflow: hidden;
+  box-shadow: 0 8px 23px #080d2366;
+  outline: 1px solid #ffffff19;
+}
+.feature:nth-child(-n + 2) {
+  grid-column: span 3;
+}
+.feature canvas {
+  width: 100%;
+  display: block;
+  margin-bottom: 16px;
+  pointer-events: none;
+}
+.feature h2,
+.feature span,
+.feature small {
+  display: block;
+  margin: 3px 16px;
+}
+.feature h2 {
+  font-size: clamp(20px, 2.6vw, 29px);
+  letter-spacing: -0.04em;
+}
+.feature small {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.feature span {
+  font-size: 15px;
+  font-weight: 500;
+  color: #dfebff;
+}
+.feature:is(:hover, :focus-visible) {
+  outline: 3px solid #78f3d7;
+}
+.classics summary {
+  cursor: pointer;
+}
+.playing header {
+  display: none;
+}
+.playing main {
+  padding: 0;
+  width: 100%;
+  max-width: none;
+}
+.solo {
+  margin: auto;
+  width: min(97vw, 1060px, calc((100dvh - 168px) * 1.5));
+  min-width: min(97vw, 460px);
+  position: relative;
+  user-select: none;
+}
+.solo nav {
+  padding: 7px 0;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.solo nav button {
+  font-size: 14px;
+  padding: 10px 13px;
+}
+.solo > canvas {
+  width: 100%;
+  display: block;
+  touch-action: none;
+  border-radius: 20px;
+  background: #162646;
+  box-shadow: 0 10px 45px #05082066;
+}
+.solo-pad {
+  display: flex;
+  gap: 6px;
+  padding: 6px 0;
+  flex-wrap: wrap;
+}
+.solo-pad button {
+  flex: 1;
+  min-width: 78px;
+  margin: 0;
+  padding: 12px 5px;
+  font-size: clamp(14px, 1.6vw, 18px);
+  touch-action: manipulation;
+}
+.solo-pad[inert] {
+  opacity: 0.55;
+}
+.solo-modal:not([hidden]) {
+  width: min(94%, 530px);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: clamp(16px, 3vw, 28px);
+  background: #101b36f7;
+  border-radius: 23px;
+  border: 1px solid #91c5ff70;
+  box-shadow: 0 15px 60px #060b23b0;
+  text-align: center;
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.solo-modal h2 {
+  line-height: 1.15;
+  font-size: clamp(23px, 4vw, 36px);
+  letter-spacing: -0.03em;
+}
+.solo-modal p {
+  font-size: clamp(14px, 2vw, 17px);
+  margin: 10px auto 16px;
+}
+.solo-modal button {
+  margin: 4px;
+  padding: 12px 18px;
+}
+.solo-options,
+.solo-answers {
+  display: grid;
+  gap: 8px;
+}
+.solo-options button,
+.solo-answers button {
+  margin: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.solo-options button span {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.solo-options button:nth-child(2) {
+  background: #ffd775;
+}
+.solo-options button:nth-child(3) {
+  background: #d2b8ff;
+}
+.solo-answers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.solo-answers button {
+  background: #304779;
+  color: #fff;
+  min-height: 64px;
+}
+.solo-answers button:hover {
+  background: #495f9b;
+}
+@media (max-width: 680px) {
+  .featured {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .feature,
+  .feature:nth-child(-n + 2) {
+    grid-column: span 1;
+  }
+  .feature:first-child {
+    grid-column: 1/-1;
+  }
+  .feature:first-child canvas {
+    height: 190px;
+    object-fit: cover;
+  }
+  .feature span,
+  .feature small,
+  .feature h2 {
+    margin: 4px 10px;
+  }
+  .feature span {
+    font-size: 13px;
+  }
+  .playing main {
+    min-height: 80svh;
+    display: grid;
+    align-content: center;
+  }
+  .solo nav strong {
+    font-size: 13px;
+  }
+  .solo nav button {
+    font-size: 12px;
+    padding: 9px 7px;
+  }
+  .solo > canvas {
+    border-radius: 10px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .solo {
+    width: min(98vw, calc((100dvh - 96px) * 1.5));
+    min-width: 0;
+  }
+  .solo nav {
+    padding: 0;
+  }
+  .solo nav button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .solo-pad button {
+    min-width: 45px;
+    font-size: 12px;
+    padding: 6px 1px;
+  }
+  .solo-modal:not([hidden]) {
+    max-height: 94dvh;
+    padding: 10px;
+  }
+  .solo-modal h2,
+  .solo-modal p {
+    margin: 5px auto;
+  }
+  .solo-options button,
+  .solo-answers button {
+    padding: 6px;
+    min-height: 44px;
+  }
+  .solo > small {
+    display: none;
+  }
+}
