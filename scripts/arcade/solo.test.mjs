@@ -5,59 +5,78 @@ import { prism, clear } from "../../apps/web/public/arcade/prism.js";
 import { fort } from "../../apps/web/public/arcade/fort.js";
 import { bistro } from "../../apps/web/public/arcade/bistro.js";
 const api = {
-  pace: 2,
   target: null,
   held: new Set(),
   sound() {},
   burst() {},
   hit() {},
 };
-function reward(game, w) {
-  assert.ok(w.gate);
-  const saved = JSON.parse(JSON.stringify(w));
-  game.reward(saved, 0, saved.gate.bonus, api.pace);
-  saved.gate = null;
-  assert.deepEqual(JSON.parse(JSON.stringify(saved)), saved);
-  return saved;
-}
-for (const game of [grove, jet])
+import { advanceQuizClock } from "../../apps/web/public/arcade/session.js";
+for (const game of [prism, bistro, fort]) {
   test(
-    game.title + " awards a power after surviving a wave even without loot",
+    game.title +
+      " asks once per 45 active seconds, preserves time and pauses during a question",
     () => {
       const w = game.start();
-      w.born = 12;
-      if (game === grove) {
-        game.tick(w, api, 1 / 90);
-        assert.equal(w.enemies[0].kind, 3);
-        w.enemies[0].hp = 0;
-      }
-      game.tick(w, api, 1 / 90);
-      const next = reward(game, w);
-      assert.equal(next.level, 2);
-      assert.equal(
-        next.skills.reduce((a, b) => a + b),
-        1,
-      );
+      advanceQuizClock(game, w, 44.99);
+      assert.ok(!w.gate);
+      const saved = structuredClone(w);
+      game.restore(saved);
+      advanceQuizClock(game, saved, 0.01);
+      assert.deepEqual(saved.gate, { timed: true, title: "English break" });
+      advanceQuizClock(game, saved, 50);
+      assert.equal(saved.quizSeconds, 0);
+      game.restore(saved);
+      assert.ok(saved.gate.timed);
+      saved.gate = null;
+      for (let i = 0; i < 45 * 60; i++) advanceQuizClock(game, saved, 1 / 60);
+      assert.ok(saved.gate.timed);
     },
   );
-test("Defend a wave and claim gold without a streak", () => {
+}
+for (const game of [grove, jet])
+  test(game.title + " asks at level-up without quiz perks", () => {
+    const w = game.start();
+    w.born = 12;
+    if (game === grove) {
+      game.tick(w, api, 1 / 90);
+      assert.equal(w.enemies[0].kind, 3);
+      w.enemies[0].hp = 0;
+    }
+    game.tick(w, api, 1 / 90);
+    assert.equal(w.level, 2);
+    assert.ok(w.gate.levelQuiz);
+    const { hp, score, shield, cool } = w;
+    game.chooseWeapon(w, 0);
+    assert.deepEqual(
+      [w.hp, w.score, w.shield, w.cool],
+      [hp, score, shield, cool],
+    );
+    assert.equal(
+      w.skills.reduce((a, b) => a + b),
+      0,
+    );
+    w.gate = null;
+    advanceQuizClock(game, w, 100);
+    assert.equal(w.gate, null);
+  });
+test("Defend a wave and advance without a quiz", () => {
   const w = fort.start();
   for (const input of ["Digit1", [282, 210], "Digit2", [100, 200], "Space"])
     fort.action(w, input, api);
   for (let i = 0; i < 90 * 45 && !w.gate && !w.over; i++)
     fort.tick(w, api, 1 / 90);
-  const next = reward(fort, w);
-  assert.equal(next.gold, w.gold + 75);
-  assert.equal(next.wave, 2);
+  assert.ok(!w.gate);
+  assert.equal(w.wave, 2);
 });
 test("Serve five orders and unlock a third recipe", () => {
   const w = bistro.start();
   w.stock = [6, 6, 0, 0];
   for (let i = 0; i < 5; i++)
     bistro.action(w, [w.clients[w.selected].order[0] * 180 + 90, 360], api);
-  const next = reward(bistro, w);
-  assert.equal(next.menu, 3);
-  assert.equal(next.day, 2);
+  assert.ok(!w.gate);
+  assert.equal(w.menu, 3);
+  assert.equal(w.day, 2);
 });
 test("Prism clears only complete rows and keeps gaps intact", () => {
   const board = Array(150).fill(0);
@@ -71,18 +90,14 @@ test("Prism clears only complete rows and keeps gaps intact", () => {
   assert.equal(board[149], 0);
   assert.equal(board[148], 1);
 });
-test("Six drops unlock slow fall on balanced pace", () => {
+test("Six drops trigger only the enemy hit", () => {
   const w = prism.start();
   for (let i = 0; i < 6; i++) {
     w.board.fill(0);
     prism.action(w, "Space", api);
   }
   assert.equal(w.hp, 91);
-  assert.ok(w.pending);
-  settleFight(w);
-  const next = reward(prism, w);
-  assert.equal(next.slow, 6);
-  assert.deepEqual(next.board, w.board);
+  assert.ok(!w.gate);
 });
 function settleFight(w) {
   for (let i = 0; i < 130; i++) prism.tick(w, api, 1 / 90);
@@ -102,7 +117,7 @@ test("Prism rows punch and build guard", () => {
   finishRow(w);
   assert.deepEqual([w.rows, w.enemy, w.guard, w.hp], [1, 12, 10, 100]);
 });
-test("Prism winning hit cancels counter and survives saving before the quiz", () => {
+test("Prism winning hit cancels counter and survives saving before the next fight", () => {
   let w = prism.start();
   w.turns = 1;
   w.hp = 5;
@@ -112,16 +127,13 @@ test("Prism winning hit cancels counter and survives saving before the quiz", ()
   w = JSON.parse(JSON.stringify(w));
   prism.restore(w);
   settleFight(w);
-  assert.ok(w.gate.won);
-  prism.reward(w, 1, 0);
-  w.gate = null;
+  assert.ok(!w.gate);
   assert.deepEqual([w.level, w.enemy, w.hp, w.guard], [2, 48, 20, 0]);
   assert.ok(w.board.every((v) => !v));
   finishRow(w);
-  assert.equal(w.enemy, 0);
-  assert.equal(w.boost, false);
+  assert.equal(w.enemy, 24);
+  finishRow(w);
   settleFight(w);
-  w = reward(prism, w);
   assert.deepEqual([w.level, w.enemy, w.delay], [3, 60, 5]);
 });
 test("A solid square alone cannot attack or block", () => {
@@ -227,7 +239,7 @@ test("Every bag uses all seven shapes and Next predicts the active piece", () =>
       w.board.fill(0);
       prism.action(w, "Space", api);
       assert.deepEqual(w.p, next);
-      if (w.pending) settleFight(w);
+
       w.gate = null;
     }
     assert.equal(ids.size, 7);
@@ -269,15 +281,13 @@ for (const game of [jet, grove]) {
         assert.ok(
           w.shots.length > 0 && w.shots.every((x) => x.type === weapon),
         );
-        assert.equal(reward(game, w).weapon, w.offer[0].weapon);
-        game.reward(w, 2);
+        const saved = structuredClone(w);
+        game.restore(saved);
+        game.chooseWeapon(saved, 0);
+        assert.equal(saved.weapon, w.offer[0].weapon);
+        game.chooseWeapon(w, 2);
         assert.equal(w.weapon, weapon);
       }
-      const old = game.start();
-      delete old.weapon;
-      old.offer = [1, 2, 3];
-      game.reward(old, 0);
-      assert.equal(old.skills[1], 1);
     },
   );
   test(
@@ -313,9 +323,9 @@ for (const game of [jet, grove])
         w.gate.options.map((x) => x[0]),
         ["Homing Missiles", "Dark Energy", "Keep Laser"],
       );
-      game.reward(w, 1);
+      game.chooseWeapon(w, 1);
       assert.equal(w.weapon, 3);
-      assert.equal(w.skills[1], 1);
+      assert.equal(w.skills[1], 0);
     },
   );
 test("Every Grove wave requires exactly one boss, including every third wave", () => {
@@ -364,11 +374,11 @@ for (const game of [grove, jet]) {
         { weapon: 0, perk: 2 },
         { weapon: 1, perk: 0 },
       ];
-      game.reward(w, 0);
+      game.chooseWeapon(w, 0);
       assert.equal(w.ranks[0], 2);
       assert.ok(w.flash > 0 && w.upgrade.includes("Laser"));
-      game.reward(w, 1);
-      game.reward(w, 0);
+      game.chooseWeapon(w, 1);
+      game.chooseWeapon(w, 0);
       assert.equal(w.ranks[0], 2);
       for (let id = 0; id < 5; id++) {
         const state = game.start();
@@ -437,7 +447,7 @@ test("Tower target modes cycle independently", () => {
   assert.equal(w.guns[0].priority, 1);
   assert.equal(w.guns[1].priority, 2);
 });
-test("Skywatch spends four two-star lives, removes upgrades and preserves the encounter through a continue", () => {
+test("Skywatch spends four two-star lives, reduces ranks and ends without a revival quiz", () => {
   const w = jet.start();
   Object.assign(w, {
     level: 8,
@@ -467,20 +477,10 @@ test("Skywatch spends four two-star lives, removes upgrades and preserves the en
   }
   assert.ok(w.over);
   assert.deepEqual(w.skills, [0, 0, 0, 2, 0, 1]);
-  jet.continueRun(w);
-  assert.equal(w.gate.remaining, 3);
-  w.gate.remaining = 2;
-  const saved = JSON.parse(JSON.stringify(w));
-  jet.restore(saved);
-  jet.reward(saved, 0);
-  assert.equal(saved.lives, 0);
-  saved.gate.remaining = 0;
-  saved.gate.earned = true;
-  jet.reward(saved, 0);
-  assert.deepEqual(
-    [saved.hp, saved.lives, saved.level, saved.round, saved.xp, saved.score],
-    [2, 4, 8, 4, 5, 600],
-  );
+  assert.ok(!w.gate);
+  w.gate = { revive: true, remaining: 2 };
+  jet.restore(w);
+  assert.ok(!w.gate && w.over);
 });
 test("Skywatch converts legacy health and prevents wave healing", () => {
   const w = jet.start();
@@ -585,16 +585,14 @@ test("Blaze locks hold and Storm locks rotation for the advertised placements", 
   prism.action(storm, "ArrowUp", api);
   assert.notDeepEqual(storm.p, bar);
 });
-test("Flash increases fall speed and slow fall takes priority", () => {
+test("Flash increases fall speed", () => {
   const w = specialFight("Flash");
   prism.tick(w, api, 0.7);
   assert.equal(w.y, 1);
-  w.slow = 6;
-  prism.tick(w, api, 0.7);
-  assert.equal(w.y, 1);
 });
-test("Prism saves a paused special through quizzes and Guard ends it", () => {
-  const w = specialFight("Onyx", { untilQuiz: 5 });
+test("Prism saves a paused special through a timed quiz without free guard", () => {
+  const w = specialFight("Onyx");
+  advanceQuizClock(prism, w, 45);
   settleFight(w);
   assert.ok(w.gate);
   const saved = structuredClone(w);
@@ -603,7 +601,5 @@ test("Prism saves a paused special through quizzes and Guard ends it", () => {
   prism.action(saved, "Space", api);
   assert.equal(saved.specialLeft, 2);
   assert.deepEqual(saved.next, w.next);
-  prism.reward(saved, 2);
-  assert.equal(saved.specialLeft, 0);
-  assert.equal(saved.guard, 18);
+  assert.equal(saved.guard, 0);
 });

@@ -81,7 +81,17 @@ const reach = (t) => 132 + t.lv * 12;
 function price(t) {
   return 30 + t.lv * 18;
 }
+function nextWave(w) {
+  w.wave++;
+  w.hint = "Wave " + w.wave + " · Prepare your defence";
+}
 export const fort = {
+  restore(w) {
+    if (w.gate && !w.gate.timed) {
+      nextWave(w);
+      w.gate = null;
+    }
+  },
   title: "Orchard Guard",
   genre: "TOWER DEFENCE",
   help: "Choose a tower, then tap open grass. Tap a tower to view range, upgrade or sell. Bolt fires fast, Frost slows, Flare splashes. Start the wave when ready. Protect the gate for 12 waves.",
@@ -361,31 +371,8 @@ export const fort = {
         w.score += w.hp * 100;
         return;
       }
-      w.gate = {
-        title: "Wave " + w.wave + " clear",
-        why: "Earn supplies for your next defence.",
-        remaining: a.pace === 1 ? 3 : a.pace === 2 ? 2 : 1,
-        options: [
-          ["Treasury", "+75 gold"],
-          ["Repairs", "+4 gate health and 30 gold"],
-          ["Field crew", "Upgrade a lowest tier tower"],
-        ],
-      };
+      nextWave(w);
     }
-  },
-  reward(w, i, b = 0) {
-    w.wave++;
-    w.gold += b * 15;
-    if (i === 0) w.gold += 75;
-    else if (i === 1) {
-      w.hp = Math.min(12, w.hp + 4);
-      w.gold += 30;
-    } else {
-      const t = Object.values(w.guns).sort((a, b) => a.lv - b.lv)[0];
-      if (t && t.lv < 4) t.lv++;
-      else w.gold += 75;
-    }
-    w.hint = "Wave " + w.wave + " · Prepare your defence";
   },
   paint(c, w, t) {
     bg(c, "#37a188", "#8dc976");

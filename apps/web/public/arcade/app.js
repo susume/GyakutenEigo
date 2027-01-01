@@ -234,7 +234,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-12";
+const cacheName = "gyakuten-arcade-13";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -324,7 +324,7 @@ function showLibrary() {
     "p",
     "Master each item with " +
       modeFor(unit).repeats +
-      " correct answers in a row. Every third correct answer in a game earns a bonus.",
+      " correct answers in a row. Glow Grove and Skywatch 88 pause at level-up. Other games pause every 45 seconds of play.",
   );
   const featured = add(main, "div", "", "featured");
   games.forEach((g, i) => {
