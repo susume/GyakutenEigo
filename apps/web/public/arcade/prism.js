@@ -21,7 +21,50 @@ function layout(w) {
   };
 }
 const rivals = ["Pepper", "Boulder", "Flash", "Onyx", "Blaze", "Storm"];
+const specials = {
+  Pepper: ["NO GUIDE", 2],
+  Boulder: ["RAISE ROW", 0],
+  Flash: ["FAST FALL", 2],
+  Onyx: ["HIDE NEXT", 2],
+  Blaze: ["LOCK HOLD", 2],
+  Storm: ["LOCK ROTATION", 1],
+};
+function specialDue(w) {
+  return w.strikes % 3 === 0;
+}
+function active(w, rival) {
+  return w.specialLeft > 0 && w.rival === rival;
+}
+function canRaise(w) {
+  // Leave the spawn area clear, including space for rotating a bar.
+  return !w.board.slice(0, 5 * W).some(Boolean);
+}
+function specialNotice(w) {
+  if (w.ko || w.defeat || w.gate?.won) return "";
+  const [name] = specials[w.rival];
+  if (w.specialLeft)
+    return (
+      name + " · " + w.specialLeft + (w.specialLeft === 1 ? " DROP" : " DROPS")
+    );
+  if (w.effect?.special) return w.effect.special;
+  if (!specialDue(w)) return "";
+  if (w.rival === "Boulder" && !canRaise(w)) return "ROW CANCELLED";
+  return w.guard >= 10 ? name + " · BLOCKED" : "NEXT HIT · " + name;
+}
+function specialAttack(w, guarded) {
+  if (guarded) return "SPECIAL BLOCKED";
+  if (w.rival === "Boulder") {
+    if (!canRaise(w)) return "ROW CANCELLED";
+    w.board.copyWithin(0, W);
+    w.board.fill(8, -W);
+    const gap = W * (H - 1) + Math.floor(Math.random() * (W - 1));
+    w.board[gap] = w.board[gap + 1] = 0;
+    return "ROW ADDED";
+  }
+  w.specialLeft = specials[w.rival][1];
+}
 function opponent(w) {
+  w.specialLeft = 0;
   const stage = w.level - 1;
   w.rival = rivals[stage % rivals.length];
   w.enemyMax = w.enemy = 36 + stage * 12;
@@ -54,17 +97,20 @@ function duel(w, rows, a) {
   w.rows += rows;
   w.turns--;
   let hit = 0,
-    blocked = 0;
+    blocked = 0,
+    special = "";
   if (!w.enemy) {
     w.wins++;
     w.score += w.level * 500;
     w.ko = 1.25;
     a.sound(320, 0.28, 1300);
   } else if (w.turns === 0) {
+    const guarded = w.guard >= 10;
     blocked = Math.min(heavy, w.guard);
     hit = heavy - blocked;
     w.guard -= blocked;
     w.hp = Math.max(0, w.hp - hit);
+    if (w.hp && specialDue(w)) special = specialAttack(w, guarded) || "";
     w.strikes++;
     w.turns = w.delay;
     if (hit) a.hit();
@@ -72,7 +118,7 @@ function duel(w, rows, a) {
     if (!w.hp) w.defeat = true;
   }
   if (power || hit || blocked)
-    w.effect = { power, rows, hit, blocked, time: 0 };
+    w.effect = { power, rows, hit, blocked, special, time: 0 };
 }
 function ask(w, won) {
   w.untilQuiz = 0;
@@ -98,7 +144,10 @@ function ask(w, won) {
         options: [
           ["Slow fall", "Slow the next 6 pieces"],
           ["First aid", "Restore 20 HP"],
-          ["Guard", "Block 18 damage"],
+          [
+            "Guard",
+            w.specialLeft ? "End special + 18 guard" : "Block 18 damage",
+          ],
         ],
       };
 }
@@ -148,7 +197,7 @@ const shapes = [
     [0, 1],
   ],
 ];
-const palette = [...colors, "#a4ed68"];
+const palette = [...colors, "#a4ed68", "#92a1bc"];
 function shape(id) {
   return shapes[id - 1].map(([x, y]) => [x, y, id]);
 }
@@ -232,6 +281,7 @@ function land(w, a) {
     if (rows > 1) a.burst(bx + size * 5, by + 170, "#fff69d", rows + " ROWS");
   } else a.sound(130, 0.08, 85);
   if (w.slow) w.slow--;
+  if (w.specialLeft) w.specialLeft--;
   duel(w, rows, a);
   if (w.ko || w.defeat) return;
   push(w);
@@ -274,13 +324,23 @@ export const prism = {
   title: "Prism Drop",
   genre: "PUZZLE FIGHTER",
   portrait: true,
-  help: "Fill a row to punch for 24 damage. Clear several together for a stronger hit. Next shows the upcoming shape. Hold (C) saves or swaps once per drop. ← → move, ↑ rotates, Space drops.",
+  help: "Fill a row for 24 damage and 10 guard. Have 10 guard when a rival strikes to block their special. Next shows the upcoming shape. Hold (C) saves or swaps once per drop. ← → move, ↑ rotates, Space drops.",
   buttons: [
     ["ArrowLeft", "◀"],
-    ["ArrowUp", "Rotate"],
+    ["ArrowUp", (w) => (active(w, "Storm") ? "Frozen" : "Rotate")],
     ["ArrowRight", "▶"],
     ["Space", "Drop"],
-    ["KeyC", (w) => (w.swapped ? "Held" : w.hold ? "Swap" : "Hold")],
+    [
+      "KeyC",
+      (w) =>
+        active(w, "Blaze")
+          ? "Locked"
+          : w.swapped
+            ? "Held"
+            : w.hold
+              ? "Swap"
+              : "Hold",
+    ],
   ],
   restore(w) {
     if (w.enemy == null) init(w);
@@ -338,7 +398,7 @@ export const prism = {
         k = "KeyC";
     }
     if (k === "KeyC") {
-      if (w.swapped) return;
+      if (w.swapped || active(w, "Blaze")) return;
       const next = w.hold ?? w.next;
       if (!fits(w, 4, 0, next)) {
         a.sound(140);
@@ -374,7 +434,8 @@ export const prism = {
     }
     const dx = k === "ArrowLeft" ? -1 : k === "ArrowRight" ? 1 : 0;
     if (dx && fits(w, w.x + dx, w.y)) w.x += dx;
-    if (k === "ArrowUp" && rotate(w)) a.sound(220, 0.04, 350);
+    if (k === "ArrowUp" && !active(w, "Storm") && rotate(w))
+      a.sound(220, 0.04, 350);
     if (k === "Space") {
       while (fits(w, w.x, w.y + 1)) w.y++;
       land(w, a);
@@ -409,7 +470,8 @@ export const prism = {
       w.timer >
       (a.held.has("ArrowDown")
         ? 0.055
-        : Math.max(0.36, 1.04 - w.level * 0.038) * (w.slow ? 2 : 1))
+        : Math.max(0.36, 1.04 - w.level * 0.038) *
+          (w.slow ? 2 : active(w, "Flash") ? 0.6 : 1))
     ) {
       w.timer = 0;
       if (fits(w, w.x, w.y + 1)) w.y++;
@@ -428,7 +490,10 @@ export const prism = {
       push(w);
     } else if (i === 0) w.slow = 6 + b;
     else if (i === 1) w.hp = Math.min(100, w.hp + 20 + b * 4);
-    else w.guard = Math.min(36, w.guard + 18 + b * 4);
+    else {
+      w.guard = Math.min(36, w.guard + 18 + b * 4);
+      w.specialLeft = 0;
+    }
     w.score += 100 * (1 + b);
   },
   paint(c, w, t) {
@@ -440,7 +505,7 @@ export const prism = {
     c.save();
     c.translate(tall ? 360 - scale * 200 : 333, tall ? 4 : 17);
     c.scale(scale, scale);
-    arena(c, w, t, attackPower(w));
+    arena(c, w, t, attackPower(w), specialNotice(w));
     c.restore();
     c.save();
     c.translate(x, y);
@@ -459,7 +524,8 @@ export const prism = {
       let ghost = w.y;
       while (fits(w, w.x, ghost + 1)) ghost++;
       for (const [i, j, v] of w.p) {
-        block(c, X + (w.x + i) * S, Y + (ghost + j) * S, v, true);
+        if (!active(w, "Pepper"))
+          block(c, X + (w.x + i) * S, Y + (ghost + j) * S, v, true);
         block(c, X + (w.x + i) * S, Y + (w.y + j) * S, v);
       }
     }
@@ -467,7 +533,8 @@ export const prism = {
     function preview(piece, cx, cy, label) {
       rect(c, "#29244c", cx - 66, cy - 36, 132, 90, 14);
       txt(c, label, cx, cy - 15, 18, "#aae8ff");
-      if (!piece) txt(c, "—", cx, cy + 20, 24, "#958fc3");
+      if (!piece)
+        txt(c, label === "NEXT" ? "?" : "—", cx, cy + 20, 24, "#958fc3");
       else {
         const left = Math.min(...piece.map((p) => p[0])),
           right = Math.max(...piece.map((p) => p[0]));
@@ -485,8 +552,19 @@ export const prism = {
         c.restore();
       }
     }
-    preview(w.hold, left, top, w.swapped ? "HELD" : w.hold ? "SWAP" : "HOLD");
-    preview(w.next, right, top, "NEXT");
+    preview(
+      w.hold,
+      left,
+      top,
+      active(w, "Blaze")
+        ? "LOCKED"
+        : w.swapped
+          ? "HELD"
+          : w.hold
+            ? "SWAP"
+            : "HOLD",
+    );
+    preview(active(w, "Onyx") ? null : w.next, right, top, "NEXT");
     if (tall) {
       txt(c, "ROWS", left, top + 115, 19, "#c2b3ff");
       txt(c, w.rows, left, top + 150, 31);

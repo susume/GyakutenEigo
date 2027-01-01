@@ -518,3 +518,92 @@ test("Expanded Grove re-centres previous forest saves only once and supports bot
   w.y = 4774;
   assert.deepEqual(grove.camera(w), [6480, 3780]);
 });
+
+function specialFight(rival, extra = {}) {
+  const w = prism.start();
+  Object.assign(w, { rival, turns: 1 }, extra);
+  prism.action(w, "Space", api);
+  return w;
+}
+test("Prism specials only trigger on strikes 1, 4, 7 and repeat by drops", () => {
+  for (const rival of ["Pepper", "Flash", "Onyx", "Blaze", "Storm"]) {
+    const w = specialFight(rival);
+    assert.equal(w.specialLeft, rival === "Storm" ? 1 : 2);
+    const left = w.specialLeft;
+    prism.tick(w, api, 0.4);
+    assert.equal(w.specialLeft, left);
+    for (let i = 0; i < left; i++) prism.action(w, "Space", api);
+    assert.equal(w.specialLeft, 0);
+  }
+  for (let strikes = 0; strikes < 7; strikes++)
+    assert.equal(
+      specialFight("Pepper", { strikes }).specialLeft,
+      strikes % 3 === 0 ? 2 : 0,
+    );
+});
+test("Prism guard counters a special on the final drop even when damage gets through", () => {
+  const w = prism.start();
+  Object.assign(w, { turns: 1, rival: "Storm", level: 6 });
+  finishRow(w);
+  assert.equal(w.specialLeft, 0);
+  assert.equal(w.hp, 91);
+  assert.equal(w.effect.special, "SPECIAL BLOCKED");
+});
+test("Boulder adds one grey row with two adjoining holes and never pushes a high stack", () => {
+  const w = specialFight("Boulder");
+  assert.equal(w.board.filter((v) => v === 8).length, 8);
+  assert.ok(w.board.slice(-10).join("").includes("00"));
+  assert.equal(w.board.filter(Boolean).length, 12);
+  const board = Array(150).fill(0);
+  board[40] = 1;
+  const high = specialFight("Boulder", { board });
+  assert.equal(high.board[40], 1);
+  assert.equal(high.effect.special, "ROW CANCELLED");
+  assert.equal(specialFight("Boulder", { guard: 10 }).board.includes(8), false);
+});
+test("Blaze locks hold and Storm locks rotation for the advertised placements", () => {
+  const w = specialFight("Blaze");
+  for (let i = 0; i < 2; i++) {
+    prism.action(w, i ? "KeyC" : [408, 354], api);
+    assert.equal(w.hold, undefined);
+    prism.action(w, "Space", api);
+  }
+  prism.action(w, "KeyC", api);
+  assert.ok(w.hold);
+  const bar = [
+    [-1, 0, 2],
+    [0, 0, 2],
+    [1, 0, 2],
+    [2, 0, 2],
+  ];
+  const storm = specialFight("Storm", { next: bar });
+  prism.action(storm, "ArrowUp", api);
+  prism.action(storm, [139, 140], api);
+  assert.deepEqual(storm.p, bar);
+  storm.next = bar;
+  prism.action(storm, "Space", api);
+  prism.action(storm, "ArrowUp", api);
+  assert.notDeepEqual(storm.p, bar);
+});
+test("Flash increases fall speed and slow fall takes priority", () => {
+  const w = specialFight("Flash");
+  prism.tick(w, api, 0.7);
+  assert.equal(w.y, 1);
+  w.slow = 6;
+  prism.tick(w, api, 0.7);
+  assert.equal(w.y, 1);
+});
+test("Prism saves a paused special through quizzes and Guard ends it", () => {
+  const w = specialFight("Onyx", { untilQuiz: 5 });
+  settleFight(w);
+  assert.ok(w.gate);
+  const saved = structuredClone(w);
+  prism.restore(saved);
+  prism.tick(saved, api, 30);
+  prism.action(saved, "Space", api);
+  assert.equal(saved.specialLeft, 2);
+  assert.deepEqual(saved.next, w.next);
+  prism.reward(saved, 2);
+  assert.equal(saved.specialLeft, 0);
+  assert.equal(saved.guard, 18);
+});

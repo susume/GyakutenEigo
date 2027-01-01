@@ -162,7 +162,7 @@ function bar(c, x, name, hp, max, color, reverse) {
 function pulse(t) {
   return Math.sin(Math.PI * clamp(t, 0, 1));
 }
-export function arena(c, w, t, incoming) {
+export function arena(c, w, t, incoming, notice) {
   c.save();
   c.beginPath();
   c.roundRect(0, 0, 400, 300, 16);
@@ -221,9 +221,30 @@ export function arena(c, w, t, incoming) {
   txt(c, "VS", 200, 23, 20, "#ffdc57");
   txt(c, "#" + w.level, 200, 41, 12);
   rect(c, "#121527df", 8, 60, 119, 26, 9);
-  txt(c, w.boost ? "2× POWER" : "GUARD " + w.guard, 68, 73, 14, "#8fffea");
-  rect(c, "#231431dc", 286, 60, 106, 26, 9);
-  txt(c, w.score, 339, 73, 15, "#ffe397");
+  txt(
+    c,
+    w.boost ? "2×   DEF " + w.guard : "GUARD " + w.guard,
+    68,
+    73,
+    14,
+    "#8fffea",
+  );
+  if (notice) {
+    const blocked = notice.includes("BLOCK") || notice.includes("CANCEL");
+    rect(
+      c,
+      blocked ? "#075f58" : w.specialLeft ? "#6433ab" : "#962441",
+      134,
+      59,
+      258,
+      29,
+      9,
+    );
+    txt(c, notice, 263, 74, notice.length > 23 ? 14 : 16, "#fff");
+  } else {
+    rect(c, "#231431dc", 286, 60, 106, 26, 9);
+    txt(c, w.score, 339, 73, 15, "#ffe397");
+  }
   let message = "";
   if (ko) message = "K.O.!";
   else if (w.defeat || !w.hp) message = "K.O.!";
