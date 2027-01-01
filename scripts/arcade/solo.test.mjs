@@ -59,14 +59,19 @@ test("Serve five orders and unlock a third recipe", () => {
   assert.equal(next.menu, 3);
   assert.equal(next.day, 2);
 });
-test("Gems only join across shared edges", () => {
+test("Prism clears only complete rows and keeps gaps intact", () => {
   const board = Array(150).fill(0);
-  board.fill(1, 8, 12);
-  assert.equal(clear(board).length, 0);
-  board.fill(1, 6, 8);
-  assert.equal(clear(board).length, 4);
+  board.fill(1, 120, 129);
+  board[115] = 2;
+  assert.deepEqual(clear(board), []);
+  board.fill(2, 130, 140);
+  board.fill(3, 140);
+  assert.equal(clear(board).length, 20);
+  assert.equal(board[135], 2);
+  assert.equal(board[149], 0);
+  assert.equal(board[148], 1);
 });
-test("Six drops unlock shatter on balanced pace", () => {
+test("Six drops unlock slow fall on balanced pace", () => {
   const w = prism.start();
   for (let i = 0; i < 6; i++) {
     w.board.fill(0);
@@ -75,16 +80,20 @@ test("Six drops unlock shatter on balanced pace", () => {
   assert.equal(w.hp, 91);
   assert.ok(w.pending);
   settleFight(w);
-  assert.equal(reward(prism, w).board.length, 150);
+  const next = reward(prism, w);
+  assert.equal(next.slow, 6);
+  assert.deepEqual(next.board, w.board);
 });
 function settleFight(w) {
   for (let i = 0; i < 130; i++) prism.tick(w, api, 1 / 90);
 }
 function finishRow(w) {
-  w.board.splice(140, 10, 1, 2, 3, 2, 0, 0, 1, 2, 3, 1);
+  w.board.splice(140, 10, 1, 2, 3, 0, 0, 0, 0, 2, 3, 1);
   w.p = [
-    [0, 0, 1],
+    [-1, 0, 2],
+    [0, 0, 2],
     [1, 0, 2],
+    [2, 0, 2],
   ];
   prism.action(w, "Space", api);
 }
@@ -115,16 +124,36 @@ test("Prism winning hit cancels counter and survives saving before the quiz", ()
   w = reward(prism, w);
   assert.deepEqual([w.level, w.enemy, w.delay], [3, 60, 5]);
 });
-test("Prism matching gems block part of the same turn's hit", () => {
+test("A solid square alone cannot attack or block", () => {
   const w = prism.start();
   w.turns = 1;
-  w.board.fill(1, 142, 144);
   w.p = [
-    [0, 0, 1],
-    [1, 0, 1],
+    [0, 0, 3],
+    [1, 0, 3],
+    [0, 1, 3],
+    [1, 1, 3],
   ];
   prism.action(w, "Space", api);
-  assert.deepEqual([w.enemy, w.hp, w.guard], [30, 97, 0]);
+  assert.equal(w.board.filter(Boolean).length, 4);
+  assert.deepEqual([w.enemy, w.hp, w.guard], [36, 91, 0]);
+});
+test("A vertical bar can clear four rows together", () => {
+  const w = prism.start();
+  w.enemy = 200;
+  w.p = [
+    [-1, 0, 2],
+    [0, 0, 2],
+    [1, 0, 2],
+    [2, 0, 2],
+  ];
+  prism.action(w, "ArrowUp", api);
+  for (let y = 11; y < 15; y++) {
+    w.board.fill(1, y * 10, y * 10 + 10);
+    w.board[y * 10 + 5] = 0;
+  }
+  prism.action(w, "Space", api);
+  assert.deepEqual([w.rows, w.enemy, w.guard], [4, 68, 36]);
+  assert.ok(w.board.every((v) => !v));
 });
 test("Prism every third attack doubles and can end the run", () => {
   const w = prism.start();
@@ -180,18 +209,50 @@ test("Original stacks shift one row down and one column right, once", () => {
   assert.equal(w.x, 4);
   assert.equal(w.y, 1);
 });
-test("New runs use only pairs in three colours and grant time to plan", () => {
+test("Every bag uses all seven shapes and Next predicts the active piece", () => {
   const w = prism.start();
-  for (let i = 0; i < 30; i++) {
-    assert.equal(w.p.length, 2);
-    assert.ok(w.p.every((p) => p[2] >= 1 && p[2] <= 3));
-    prism.tick(w, api, 0.9);
-    assert.equal(w.y, 0);
-    w.board.fill(0);
-    prism.action(w, "Space", api);
-    if (w.pending) settleFight(w);
-    w.gate = null;
+  for (let round = 0; round < 3; round++) {
+    const ids = new Set();
+    for (let i = 0; i < 7; i++) {
+      const id = w.p[0][2];
+      ids.add(id);
+      assert.equal(w.p.length, 4);
+      assert.ok(w.p.every((p) => p[2] === id));
+      const original = structuredClone(w.p);
+      prism.tick(w, api, 0.9);
+      assert.equal(w.y, 0);
+      for (let r = 0; r < 4; r++) prism.action(w, "ArrowUp", api);
+      assert.deepEqual(w.p, original);
+      const next = structuredClone(w.next);
+      w.board.fill(0);
+      prism.action(w, "Space", api);
+      assert.deepEqual(w.p, next);
+      if (w.pending) settleFight(w);
+      w.gate = null;
+    }
+    assert.equal(ids.size, 7);
   }
+});
+test("Old pair saves convert once and keep the fight and board", () => {
+  const w = prism.start();
+  delete w.bag;
+  w.p =
+    w.hold =
+    w.next =
+      [
+        [0, 0, 1],
+        [1, 0, 2],
+      ];
+  w.hp = 51;
+  w.board[148] = 3;
+  prism.restore(w);
+  assert.deepEqual(
+    [w.hp, w.board[148], w.p.length, w.hold.length, w.next.length],
+    [51, 3, 4, 4, 4],
+  );
+  const saved = structuredClone(w);
+  prism.restore(w);
+  assert.deepEqual(w, saved);
 });
 for (const game of [jet, grove]) {
   test(
@@ -339,9 +400,12 @@ for (const game of [grove, jet]) {
 }
 test("Prism hold is limited to one swap per placement", () => {
   const w = prism.start(),
-    first = w.p;
-  prism.action(w, "KeyC", api);
+    first = structuredClone(w.p),
+    expected = w.next;
+  prism.action(w, "ArrowUp", api);
+  prism.action(w, [408, 354], api);
   assert.deepEqual(w.hold, first);
+  assert.deepEqual(w.p, expected);
   const second = w.p;
   prism.action(w, "KeyC", api);
   assert.equal(w.p, second);

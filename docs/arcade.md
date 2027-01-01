@@ -34,6 +34,6 @@ Skywatch starts with four aircraft and two stars per aircraft. Damage carries be
 
 ### Prism Drop
 
-Fill a row for 24 damage and 10 guard. Clear multiple rows together or trigger a chain for extra damage. Matching four connected gems also lands a jab and builds guard. Guard absorbs damage before HP. The countdown advances once per piece placed. Every third enemy hit deals double damage. A winning punch cancels the counterattack for that turn.
+Fill a row for 24 damage and 10 guard. Clear multiple rows together for 12 extra damage per additional row. Only full horizontal rows clear. Colours identify shapes and have no effect on play. Each shuffled set contains seven different four-block shapes. Next previews the upcoming shape. Hold or C stores the current shape in its starting orientation. Swap retrieves it without consuming Next. Slow fall doubles the time between downward steps for six pieces. Guard absorbs damage before HP. The countdown advances once per piece placed. Every third enemy hit deals double damage. A winning punch cancels the counterattack for that turn.
 
 After a knockout, answer an English question and choose extra healing, a double hit or a shield. Each new fight starts with an empty board and restores 15 HP up to 100. Six rivals cycle with increasing HP and attack power. They attack more often as you advance, down to every three drops. Losing all HP or filling the board ends the run.

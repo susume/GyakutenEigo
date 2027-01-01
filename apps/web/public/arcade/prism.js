@@ -1,5 +1,5 @@
 import { arena } from "./ring.js";
-import { rect, line, txt, disk, star, colors, bg, poly } from "./studio.js";
+import { rect, txt, star, colors, poly } from "./studio.js";
 const W = 10,
   H = 15,
   S = 30;
@@ -7,12 +7,17 @@ function layout(w) {
   const h = w.viewHeight || 480,
     tall = h >= 750;
   const size = tall ? Math.floor((h * 0.59 - 16) / H) : S;
+  const x = tall ? 360 - (size * W) / 2 : 18,
+    y = tall ? h - size * H - 10 : 15;
   return {
     h,
     tall,
     size,
-    x: tall ? 360 - (size * W) / 2 : 18,
-    y: tall ? h - size * H - 10 : 15,
+    x,
+    y,
+    left: tall ? x / 2 : 408,
+    right: tall ? 720 - x / 2 : 632,
+    top: tall ? y + 62 : 354,
   };
 }
 const rivals = ["Pepper", "Boulder", "Flash", "Onyx", "Blaze", "Storm"];
@@ -36,19 +41,15 @@ function init(w) {
 function attackPower(w) {
   return (9 + 2 * (w.level - 1)) * ((w.strikes + 1) % 3 === 0 ? 2 : 1);
 }
-function duel(w, rows, matched, chain, a) {
+function duel(w, rows, a) {
   const heavy = attackPower(w);
   // Resolve the player's move first. Winning a round cancels any counter.
-  let power =
-    rows * 24 +
-    Math.ceil(matched * 1.5) +
-    Math.max(0, chain - 1) * 8 +
-    Math.max(0, rows - 1) * 12;
+  let power = rows * 24 + Math.max(0, rows - 1) * 12;
   if (power && w.boost) {
     power *= 2;
     w.boost = false;
   }
-  w.guard = Math.min(36, w.guard + Math.floor(matched / 4) * 6 + rows * 10);
+  w.guard = Math.min(36, w.guard + rows * 10);
   w.enemy = Math.max(0, w.enemy - power);
   w.rows += rows;
   w.turns--;
@@ -71,7 +72,7 @@ function duel(w, rows, matched, chain, a) {
     if (!w.hp) w.defeat = true;
   }
   if (power || hit || blocked)
-    w.effect = { power, rows, chain, hit, blocked, time: 0 };
+    w.effect = { power, rows, hit, blocked, time: 0 };
 }
 function ask(w, won) {
   w.untilQuiz = 0;
@@ -95,22 +96,83 @@ function ask(w, won) {
         title: "Corner break",
         why: "Answer to choose a fight bonus. Your opponent is paused.",
         options: [
-          ["Shatter", "Remove the bottom two rows"],
+          ["Slow fall", "Slow the next 6 pieces"],
           ["First aid", "Restore 20 HP"],
           ["Guard", "Block 18 damage"],
         ],
       };
 }
 
+// Each shape has a stable visual ID. Only occupancy matters for row clears.
+const shapes = [
+  [
+    [-1, 0],
+    [0, 0],
+    [0, 1],
+    [1, 1],
+  ],
+  [
+    [-1, 0],
+    [0, 0],
+    [1, 0],
+    [2, 0],
+  ],
+  [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ],
+  [
+    [0, 0],
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+  ],
+  [
+    [-1, 0],
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+  ],
+  [
+    [1, 0],
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+  ],
+  [
+    [0, 0],
+    [1, 0],
+    [-1, 1],
+    [0, 1],
+  ],
+];
+const palette = [...colors, "#a4ed68"];
+function shape(id) {
+  return shapes[id - 1].map(([x, y]) => [x, y, id]);
+}
 function roll(w) {
-  // Start with pairs. Later bars add one gem but still only two colours per piece.
-  const first = 1 + Math.floor(Math.random() * 3);
-  const piece = [
-    [0, 0, first],
-    [1, 0, 1 + Math.floor(Math.random() * 3)],
-  ];
-  if (w.level >= 4 && Math.random() < 0.32) piece.push([-1, 0, first]);
-  return piece;
+  if (!w.bag?.length) w.bag = shapes.map((_, i) => i + 1);
+  const [id] = w.bag.splice(Math.floor(Math.random() * w.bag.length), 1);
+  return shape(id);
+}
+function rotate(w) {
+  const id = w.p[0][2];
+  if (id === 3) return;
+  // Pivot around the middle of the bar or the centre of a three-wide base.
+  const p = w.p.map(([x, y]) => [1 - y, id === 2 ? x : x + 1, id]);
+  const minY = Math.min(...p.map((cell) => cell[1]));
+  const maxY = Math.max(...p.map((cell) => cell[1]));
+  const y = Math.max(-minY, Math.min(w.y, H - 1 - maxY));
+  for (const dx of [0, -1, 1, -2, 2]) {
+    if (fits(w, w.x + dx, y, p)) {
+      w.x += dx;
+      w.y = y;
+      w.p = p;
+      return true;
+    }
+  }
 }
 function fits(w, x, y, p = w.p) {
   return p.every(
@@ -123,37 +185,19 @@ function fits(w, x, y, p = w.p) {
   );
 }
 export function clear(board) {
-  const remove = new Set(),
-    seen = new Set();
-  for (let y = 0; y < H; y++)
-    if (board.slice(y * W, y * W + W).every(Boolean))
-      for (let x = 0; x < W; x++) remove.add(y * W + x);
-  for (let i = 0; i < W * H; i++) {
-    if (!board[i] || seen.has(i)) continue;
-    const match = [i];
-    seen.add(i);
-    for (const j of match)
-      for (const k of [j - 1, j + 1, j - W, j + W]) {
-        if (
-          board[k] === board[i] &&
-          !seen.has(k) &&
-          Math.abs((k % W) - (j % W)) <= 1
-        ) {
-          match.push(k);
-          seen.add(k);
-        }
-      }
-    if (match.length >= 4) match.forEach((k) => remove.add(k));
-  }
-  for (const i of remove) board[i] = 0;
-  if (remove.size)
-    for (let x = 0; x < W; x++) {
-      let to = H - 1;
-      for (let y = H - 1; y >= 0; y--)
-        if (board[y * W + x]) board[to-- * W + x] = board[y * W + x];
-      while (to >= 0) board[to-- * W + x] = 0;
+  const cells = [];
+  let to = H;
+  for (let y = H - 1; y >= 0; y--) {
+    const start = y * W;
+    if (board.slice(start, start + W).every(Boolean)) {
+      for (let x = 0; x < W; x++) cells.push(start + x);
+    } else {
+      to--;
+      if (to !== y) board.copyWithin(to * W, start, start + W);
     }
-  return [...remove];
+  }
+  board.fill(0, 0, to * W);
+  return cells;
 }
 function push(w) {
   w.x = 4;
@@ -165,20 +209,11 @@ function push(w) {
 }
 function land(w, a) {
   for (const [x, y, v] of w.p) w.board[(w.y + y) * W + x + w.x] = v;
-  let chain = 0,
-    rows = 0,
-    matched = 0;
+  const cells = clear(w.board),
+    rows = cells.length / W;
   const { x: bx, y: by, size } = layout(w);
-  for (;;) {
-    let full = 0;
-    for (let i = 0; i < H; i++)
-      if (w.board.slice(i * W, (i + 1) * W).every(Boolean)) full++;
-    const cells = clear(w.board);
-    rows += full;
-    matched += cells.length - full * W;
-    if (!cells.length) break;
-    chain++;
-    w.score += cells.length * 25 * chain;
+  if (rows) {
+    w.score += cells.length * 25 * rows;
     w.cleared += cells.length;
     for (const i of cells)
       a.burst(
@@ -192,14 +227,12 @@ function land(w, a) {
   w.untilQuiz++;
   w.pieces++;
   w.swapped = false;
-  if (chain) {
+  if (rows) {
     a.sound(450, 0.22, 1350);
-    w.bestChain = Math.max(w.bestChain, chain);
-    if (chain > 1)
-      a.burst(bx + size * 5, by + 170, "#fff69d", chain + "× COMBO");
+    if (rows > 1) a.burst(bx + size * 5, by + 170, "#fff69d", rows + " ROWS");
   } else a.sound(130, 0.08, 85);
   if (w.slow) w.slow--;
-  duel(w, rows, matched, chain, a);
+  duel(w, rows, a);
   if (w.ko || w.defeat) return;
   push(w);
   if (!w.over && w.untilQuiz >= [0, 4, 6, 9][a.pace]) {
@@ -207,10 +240,10 @@ function land(w, a) {
     else ask(w, false);
   }
 }
-function gem(c, x, y, n, ghost = false) {
-  const col = colors[n - 1];
+function block(c, x, y, n, ghost = false) {
+  const col = palette[n - 1];
   c.globalAlpha = ghost ? 0.26 : 1;
-  rect(c, col, x + 1, y + 1, 28, 28, 7);
+  rect(c, col, x + 1, y + 1, 28, 28, 4);
   poly(
     c,
     "#ffffff52",
@@ -235,35 +268,42 @@ function gem(c, x, y, n, ghost = false) {
     x + 18,
     y + 20,
   );
-  if (n === 1) star(c, x + 15, y + 15, 9, "#842142");
-  if (n === 2) disk(c, "#087274", x + 15, y + 15, 6);
-  if (n === 3) poly(c, "#8f4e0b", x + 15, y + 7, x + 8, y + 21, x + 22, y + 21);
-  if (n === 4) rect(c, "#54299b", x + 10, y + 10, 10, 10, 2);
-  if (n === 5) line(c, "#1c5579", 4, x + 10, y + 19, x + 20, y + 10);
   c.globalAlpha = 1;
 }
 export const prism = {
   title: "Prism Drop",
   genre: "PUZZLE FIGHTER",
   portrait: true,
-  help: "Fill a row to punch for 24 damage. Match 4 connected gems of one colour for a jab and guard. The countdown shows drops until you get hit. Arrows move, ↑ rotates, Space drops.",
+  help: "Fill a row to punch for 24 damage. Clear several together for a stronger hit. Next shows the upcoming shape. Hold (C) saves or swaps once per drop. ← → move, ↑ rotates, Space drops.",
   buttons: [
     ["ArrowLeft", "◀"],
     ["ArrowUp", "Rotate"],
     ["ArrowRight", "▶"],
     ["Space", "Drop"],
-    ["KeyC", (w) => (w.swapped ? "Used" : w.hold ? "Swap" : "Hold")],
+    ["KeyC", (w) => (w.swapped ? "Held" : w.hold ? "Swap" : "Hold")],
   ],
   restore(w) {
     if (w.enemy == null) init(w);
-    if (w.board.length !== 112) return;
-    const old = w.board;
-    w.board = Array(W * H).fill(0);
-    old.forEach((cell, i) => {
-      w.board[(1 + Math.floor(i / 8)) * W + 1 + (i % 8)] = cell;
-    });
-    w.x++;
-    w.y++;
+    if (w.board.length === 112) {
+      const old = w.board;
+      w.board = Array(W * H).fill(0);
+      old.forEach((cell, i) => {
+        w.board[(1 + Math.floor(i / 8)) * W + 1 + (i % 8)] = cell;
+      });
+      w.x++;
+      w.y++;
+    }
+    if (!w.bag) {
+      // Upgrade pre-shape runs once. Keep the stack, score and fight progress.
+      w.next = roll(w);
+      if (w.hold) w.hold = roll(w);
+      if (w.gate && !w.gate.won) {
+        const saved = w.gate;
+        ask(w, false);
+        w.gate = { ...saved, ...w.gate };
+      }
+      push(w);
+    }
   },
   start() {
     const w = {
@@ -271,7 +311,7 @@ export const prism = {
       level: 1,
       board: Array(W * H).fill(0),
       cleared: 0,
-      bestChain: 0,
+
       pieces: 0,
       slow: 0,
     };
@@ -292,6 +332,11 @@ export const prism = {
     " points",
   action(w, k, a) {
     if (w.ko || w.defeat || w.pending || w.over || w.gate) return;
+    if (Array.isArray(k)) {
+      const { left, top } = layout(w);
+      if (Math.abs(k[0] - left) <= 66 && Math.abs(k[1] - (top + 9)) <= 45)
+        k = "KeyC";
+    }
     if (k === "KeyC") {
       if (w.swapped) return;
       const next = w.hold ?? w.next;
@@ -299,11 +344,7 @@ export const prism = {
         a.sound(140);
         return;
       }
-      // Store the unrotated piece so it always fits the top row.
-      const waiting = w.p.map(([, , v], i) => [[0, 1, -1][i], 0, v]);
-      if (w.p.length > 3) {
-        return;
-      }
+      const waiting = shape(w.p[0][2]);
       if (w.hold) {
         w.p = next;
         w.x = 4;
@@ -333,17 +374,7 @@ export const prism = {
     }
     const dx = k === "ArrowLeft" ? -1 : k === "ArrowRight" ? 1 : 0;
     if (dx && fits(w, w.x + dx, w.y)) w.x += dx;
-    if (k === "ArrowUp") {
-      const p = w.p.map(([x, y, v]) => [-y, x, v]);
-      for (const n of [0, -1, 1])
-        if (fits(w, w.x + n, Math.max(1, w.y), p)) {
-          w.p = p;
-          w.x += n;
-          w.y = Math.max(1, w.y);
-          a.sound(220, 0.04, 350);
-          break;
-        }
-    }
+    if (k === "ArrowUp" && rotate(w)) a.sound(220, 0.04, 350);
     if (k === "Space") {
       while (fits(w, w.x, w.y + 1)) w.y++;
       land(w, a);
@@ -386,49 +417,22 @@ export const prism = {
     }
   },
   reward(w, i, b = 0) {
-    if (w.gate?.fight) {
-      if (w.gate.won) {
-        w.level++;
-        opponent(w);
-        w.hp = Math.min(100, w.hp + 15 + (i === 0 ? 35 : 0) + b * 3);
-        w.guard = i === 2 ? 30 : 0;
-        w.boost = i === 1;
-        w.board.fill(0);
-        w.swapped = false;
-        push(w);
-      } else if (i === 0) {
-        const n = (2 + b) * W;
-        w.board = Array(n).fill(0).concat(w.board.slice(0, -n));
-      } else if (i === 1) w.hp = Math.min(100, w.hp + 20 + b * 4);
-      else w.guard = Math.min(36, w.guard + 18 + b * 4);
-      w.score += 100 * (1 + b);
-      return;
-    }
-    // Finish any quiz already open in an earlier save using its original rewards.
-    if (i === 0) {
-      const n = (2 + b) * W;
-      w.board = Array(n).fill(0).concat(w.board.slice(0, -n));
-    }
-    if (i === 1) w.slow = 6 + b;
-    if (i === 2) {
-      const common = [1, 2, 3, 4, 5].sort(
-        (a, b) =>
-          w.board.filter((v) => v === b).length -
-          w.board.filter((v) => v === a).length,
-      )[0];
-      for (let x = 0; x < W; x++) {
-        let to = H - 1;
-        for (let y = H - 1; y >= 0; y--) {
-          const n = w.board[y * W + x];
-          if (n && n !== common) w.board[to-- * W + x] = n;
-        }
-        while (to >= 0) w.board[to-- * W + x] = 0;
-      }
-    }
+    if (w.gate.won) {
+      w.level++;
+      opponent(w);
+      w.hp = Math.min(100, w.hp + 15 + (i === 0 ? 35 : 0) + b * 3);
+      w.guard = i === 2 ? 30 : 0;
+      w.boost = i === 1;
+      w.board.fill(0);
+      w.swapped = false;
+      push(w);
+    } else if (i === 0) w.slow = 6 + b;
+    else if (i === 1) w.hp = Math.min(100, w.hp + 20 + b * 4);
+    else w.guard = Math.min(36, w.guard + 18 + b * 4);
     w.score += 100 * (1 + b);
   },
   paint(c, w, t) {
-    const { x, y, h, size, tall } = layout(w);
+    const { x, y, h, size, tall, left, right, top } = layout(w);
     rect(c, "#0e0d25", 0, 0, 720, h);
     for (let i = 0; i < 62; i++)
       star(c, (i * 137) % 720, (i * 431) % h, 2 + Math.sin(t + i), "#9885d84d");
@@ -448,15 +452,15 @@ export const prism = {
     for (let i = 0; i < W * H; i++) {
       const x = X + (i % W) * S,
         y = Y + Math.floor(i / W) * S;
-      if (w.board[i]) gem(c, x, y, w.board[i]);
+      if (w.board[i]) block(c, x, y, w.board[i]);
       else rect(c, "#1d2044", x + 1, y + 1, 28, 28, 5);
     }
     if (!w.ko && !w.defeat && !w.gate?.won) {
       let ghost = w.y;
       while (fits(w, w.x, ghost + 1)) ghost++;
       for (const [i, j, v] of w.p) {
-        gem(c, X + (w.x + i) * S, Y + (ghost + j) * S, v, true);
-        gem(c, X + (w.x + i) * S, Y + (w.y + j) * S, v);
+        block(c, X + (w.x + i) * S, Y + (ghost + j) * S, v, true);
+        block(c, X + (w.x + i) * S, Y + (w.y + j) * S, v);
       }
     }
     c.restore();
@@ -467,14 +471,21 @@ export const prism = {
       else {
         const left = Math.min(...piece.map((p) => p[0])),
           right = Math.max(...piece.map((p) => p[0]));
+        const bottom = Math.max(...piece.map((p) => p[1]));
+        c.save();
+        c.translate(cx, cy + 22);
+        c.scale(0.8, 0.8);
         for (const [i, j, v] of piece)
-          gem(c, cx - 15 + (i - (left + right) / 2) * 30, cy + 6 + j * 30, v);
+          block(
+            c,
+            (i - (left + right + 1) / 2) * 30,
+            (j - (bottom + 1) / 2) * 30,
+            v,
+          );
+        c.restore();
       }
     }
-    const left = tall ? x / 2 : 408,
-      right = tall ? 720 - x / 2 : 632,
-      top = tall ? y + 62 : 354;
-    preview(w.hold, left, top, w.swapped ? "HELD" : "HOLD");
+    preview(w.hold, left, top, w.swapped ? "HELD" : w.hold ? "SWAP" : "HOLD");
     preview(w.next, right, top, "NEXT");
     if (tall) {
       txt(c, "ROWS", left, top + 115, 19, "#c2b3ff");
@@ -483,19 +494,12 @@ export const prism = {
       txt(c, w.wins, right, top + 150, 31);
       txt(c, "ROW", left, top + 245, 20, "#ffe08a");
       txt(c, "24 DMG", left, top + 275, 19);
-      txt(c, "4 GEMS", right, top + 245, 19, "#80ffda");
-      txt(c, "+6 DEF", right, top + 275, 19);
+      txt(c, "ROW", right, top + 245, 19, "#80ffda");
+      txt(c, "+10 DEF", right, top + 275, 19);
     } else {
       txt(c, w.wins + (w.wins === 1 ? " KO" : " KOs"), 520, 351, 18, "#ffdb69");
       txt(c, w.rows + (w.rows === 1 ? " row" : " rows"), 520, 379, 16);
-      txt(
-        c,
-        "Row = 24 damage   ·   Match 4 = jab + guard",
-        520,
-        442,
-        16,
-        "#d0d5ff",
-      );
+      txt(c, "Each row gives 24 damage + 10 guard", 520, 442, 16, "#d0d5ff");
     }
   },
 };
