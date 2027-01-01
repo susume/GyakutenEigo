@@ -173,6 +173,7 @@ enum SpeakingEvaluationJobStatus {
 }
 
 model User {
+  arcadeUnits ArcadeUnit[]
   id                    String                 @id @default(cuid())
   name                  String
   email                 String                 @unique
@@ -968,4 +969,32 @@ model TournamentAuditEvent {
   createdAt    DateTime   @default(now())
 
   @@index([tournamentId, createdAt])
+}
+
+model ArcadeUnit {
+  pace String @default("balanced")
+  missions String[] @default([])
+  minCorrect Int @default(0)
+  dueAt DateTime?
+  code String @id
+  teacherId String
+  teacher User @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  title String
+  questions Json
+  goal Int
+  createdAt DateTime @default(now())
+  saves ArcadeSave[]
+  @@index([teacherId])
+}
+
+model ArcadeSave {
+  itemCount Int
+  code String
+  unit ArcadeUnit @relation(fields: [code], references: [code], onDelete: Cascade)
+  player String
+  alias String
+  revision Int
+  state Json
+  updatedAt DateTime @updatedAt
+  @@id([code, player])
 }

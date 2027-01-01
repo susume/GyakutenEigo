@@ -1,3 +1,4 @@
+import ArcadePanel from "./ArcadePanel";
 import { useZeusDaruma } from "../../../game/useZeusDaruma";
 import "../../../game/athletics-battle.css";
 import { ZEUS_SUMMIT_PROGRESS, ZEUS_SUMMIT_CHECKPOINT_COUNT } from "@quizstrike/shared";
@@ -506,6 +507,7 @@ function TeacherDashboard({ teacher, onLogout, initialPath, onNavigate }: { teac
           <WifiOff size={16} aria-hidden="true" />{t("Connection paused · trying again...")}</p>
       )}
 
+      {tab === "home" && <ArcadePanel sets={data.quizSets} />}
       {tab === "home" && <TeacherHome loading={isDashboardLoading} error={dashboardError} onRetry={() => void refresh()} teacher={teacher} quizSets={data.quizSets} sessions={data.sessions} recognition={data.recognition} onCreate={() => openQuizManager()} onDiscover={() => navigateTeacherTab("discover")} onLibrary={() => navigateTeacherTab("library")} onReports={() => navigateTeacherTab("reports")} onHost={(quizSetId) => void openStudySetForGame(quizSetId)} onOpenSession={openGameSession} onOpenSet={openStudySet} onStartQuizStrike={() => navigateTeacherTab("library")} onStartSpeaking={() => navigateTeacherTab("speaking")} onCreateSpeaking={() => onNavigate(teacherSpeakingPath("create"), "teacher")} />}
       {tab === "quizzes" && (
         <StudySetEditor

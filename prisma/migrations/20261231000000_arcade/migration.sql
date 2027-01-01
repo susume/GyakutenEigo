@@ -1,0 +1,15 @@
+CREATE TABLE "ArcadeUnit" (
+  "code" TEXT PRIMARY KEY, "teacherId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "title" TEXT NOT NULL, "questions" JSONB NOT NULL, "goal" INTEGER NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "ArcadeUnit_teacherId_idx" ON "ArcadeUnit"("teacherId");
+CREATE TABLE "ArcadeSave" (
+  "itemCount" INTEGER NOT NULL,
+  "code" TEXT NOT NULL REFERENCES "ArcadeUnit"("code") ON DELETE CASCADE ON UPDATE CASCADE,
+  "player" TEXT NOT NULL, "alias" TEXT NOT NULL, "revision" INTEGER NOT NULL,
+  "state" JSONB NOT NULL, "updatedAt" TIMESTAMP(3) NOT NULL,
+  PRIMARY KEY ("code", "player")
+);
+ALTER TABLE "ArcadeUnit" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ArcadeSave" ENABLE ROW LEVEL SECURITY;
