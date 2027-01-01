@@ -1,5 +1,5 @@
 import { fightCover } from "./ring.js";
-import { mountSolo } from "./session.js";
+import { mountSolo, alignStreaks, chooseQuestion } from "./session.js";
 import { cover } from "./studio.js";
 const demo = new URLSearchParams(location.search).get("demo") === "1";
 
@@ -208,6 +208,7 @@ document.querySelector("form").onsubmit = async (e) => {
       played: 0,
     };
     const world = await storage("world:" + key);
+    alignStreaks(unit, state);
     if (!Array.isArray(state.games)) state.games = emptyGames();
     const newerWorld = resumeWorld(state, world);
 
@@ -234,7 +235,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-15";
+const cacheName = "gyakuten-arcade-16";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -479,12 +480,7 @@ function render() {
 }
 function quiz() {
   main.lastElementChild?.matches("button") && main.lastElementChild.remove();
-  const candidates = unit.questions
-    .map((_, i) => i)
-    .filter((i) => i !== last || unit.questions.length === 1);
-  const low = Math.min(...candidates.map((i) => state.streaks[i]));
-  const pool = candidates.filter((i) => state.streaks[i] === low);
-  const index = pool[Math.floor(Math.random() * pool.length)];
+  const { index, order } = chooseQuestion(unit, state, last);
   const q = unit.questions[index];
   const panel = add(main, "section", "", "panel");
 
@@ -502,11 +498,6 @@ function quiz() {
   add(panel, "p", "In a row · " + (state.run || 0));
   add(panel, "h2", q.prompt);
   const choices = add(panel, "div", "", "grid choices");
-  const order = q.choices.map((_, i) => i);
-  for (let n = order.length - 1; n > 0; n--) {
-    const r = Math.floor(Math.random() * (n + 1));
-    [order[n], order[r]] = [order[r], order[n]];
-  }
   requestAnimationFrame(() => {
     if (panel.isConnected) panel.scrollIntoView({ block: "nearest" });
   });
@@ -584,6 +575,7 @@ async function practiceSession() {
     games: emptyGames(),
     played: 0,
   };
+  alignStreaks(unit, state);
   await cachedGames().catch(() => {});
   notice("Practice · device only");
   render();

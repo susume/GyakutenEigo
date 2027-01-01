@@ -20,7 +20,7 @@ Run `node --test scripts/arcade/*.test.mjs`. Test a text set with at least two q
 
 Use /arcade/?demo=1 for no-login practice with sample English and Japanese questions. Practice saves separately on the device and never posts results. Open each game online once before using it offline.
 
-Assigned units use the same five games with the teacher's questions. Glow Grove and Skywatch 88 pause for one question at each level-up after the weapon choice. Orchard Guard, Pudding Street and Prism Drop pause every 45 seconds of active play. The timer saves per game and stops during quizzes and pauses. Correct answers count toward mastery and never grant game bonuses. A missed answer shows the correction before another attempt. Each game keeps its own progress. The five games use save slots 6 through 10. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
+Assigned units use the same five games with the teacher's questions. Glow Grove and Skywatch 88 pause for one question at each level-up before the weapon choice. Selecting a weapon resumes play immediately. Orchard Guard, Pudding Street and Prism Drop pause every 45 seconds of active play. The timer saves per game and stops during quizzes and pauses. Correct answers count toward mastery and never grant game bonuses. A missed answer shows the correction before another attempt. Each game keeps its own progress. The five games use save slots 6 through 10. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
 
 ### Balance and controls
 

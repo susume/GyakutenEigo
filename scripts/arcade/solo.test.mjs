@@ -11,7 +11,10 @@ const api = {
   burst() {},
   hit() {},
 };
-import { advanceQuizClock } from "../../apps/web/public/arcade/session.js";
+import {
+  advanceQuizClock,
+  chooseQuestion,
+} from "../../apps/web/public/arcade/session.js";
 for (const game of [prism, bistro, fort]) {
   test(
     game.title +
@@ -687,6 +690,53 @@ for (const game of [grove, jet]) {
       });
       assert.deepEqual(fans[1].slice(0, 3), fans[0]);
       assert.deepEqual(fans[2].slice(0, 5), fans[1]);
+    },
+  );
+}
+
+test("Older practice saves can answer questions added after the save", () => {
+  const unit = {
+    questions: Array.from({ length: 3 }, () => ({ choices: ["A", "B"] })),
+  };
+  const state = { streaks: [2, 1] };
+  const q = chooseQuestion(unit, state, -1);
+  assert.equal(q.index, 2);
+  assert.deepEqual(state.streaks, [2, 1, 0]);
+  assert.deepEqual(q.order.sort(), [0, 1]);
+});
+for (const game of [jet, grove]) {
+  test(
+    game.title +
+      " repairs missing offers and restores earned selections without another level",
+    () => {
+      const w = game.start();
+      w.xp = 4;
+      game.tick(w, api, 1 / 90);
+      w.gate.earned = true;
+      delete w.offer;
+      game.restore(w);
+      const offer = structuredClone(w.offer);
+      game.restore(w);
+      assert.deepEqual(w.offer, offer);
+      assert.equal(w.level, 2);
+      assert.equal(w.gate.earned, true);
+      assert.equal(w.gate.options.length, 3);
+      game.chooseWeapon(w, 2);
+      assert.equal(w.ranks[0], 2);
+    },
+  );
+  test(
+    game.title +
+      " keeps the prior weapon if an old save only needs the question",
+    () => {
+      const w = game.start();
+      w.gate = { levelQuiz: true, title: "Level 2" };
+      w.level = 2;
+      w.weapon = 3;
+      game.restore(w);
+      assert.equal(w.weapon, 3);
+      assert.equal(w.gate.options, undefined);
+      assert.equal(w.level, 2);
     },
   );
 }

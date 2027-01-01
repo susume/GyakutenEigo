@@ -231,15 +231,15 @@ function make(sky) {
       if (w.gate?.revive) {
         w.gate = null;
         w.over = "Out of lives";
-      } else if (w.gate && !w.gate.levelQuiz) {
+      } else if (w.gate && (!w.gate.levelQuiz || w.gate.options)) {
         // Older saves advanced the level after the quiz and weapon selection.
-        w.level++;
+        if (!w.gate.levelQuiz) w.level++;
         w.offer =
           w.offer?.length === 3 &&
-          w.offer.every((o) => Number.isInteger(o.weapon))
+          w.offer.every((o) => Number.isInteger(o?.weapon) && weapons[o.weapon])
             ? w.offer.map(({ weapon }) => ({ weapon }))
             : draft(w);
-        w.gate = { ...levelGate(w), earned: !!w.gate.earned };
+        w.gate = { ...w.gate, ...levelGate(w), earned: !!w.gate.earned };
       }
     },
     title: sky ? "Skywatch 88" : "Glow Grove",
