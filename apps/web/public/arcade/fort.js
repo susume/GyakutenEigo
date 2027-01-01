@@ -64,6 +64,16 @@ function at(d) {
   }
   return road.at(-1);
 }
+const priorities = ["First", "Strong", "Fast"];
+function prefer(t, u, other) {
+  if (!other) return true;
+  if (t.priority === 1 && u.hp !== other.hp) return u.hp > other.hp;
+  if (t.priority === 2 && u.kind !== other.kind)
+    return [82, 130, 62, 53][u.kind] > [82, 130, 62, 53][other.kind];
+  if (t.kind === 1 && !t.priority && u.slow > 0.5 !== other.slow > 0.5)
+    return u.slow <= 0.5;
+  return u.d > other.d;
+}
 const guns = ["Bolt", "Frost", "Flare"],
   cost = [45, 55, 75],
   ink = ["#fce370", "#70edff", "#ff8273"];
@@ -97,6 +107,13 @@ export const fort = {
     ])
     .concat([
       [
+        "KeyT",
+        (w) =>
+          w.guns[w.pick]
+            ? "Aim: " + priorities[w.guns[w.pick].priority || 0]
+            : "Aim",
+      ],
+      [
         "KeyU",
         (w) => {
           const t = w.guns[w.pick];
@@ -125,6 +142,21 @@ export const fort = {
     "Wave " + w.wave + " of 12 · " + w.gold + " gold · " + w.score + " points",
   action(w, k, a) {
     const t = w.guns[w.pick];
+    if (k === "KeyT") {
+      if (!t) {
+        w.hint = "Select a tower to change its aim";
+        return;
+      }
+      t.priority = ((t.priority || 0) + 1) % 3;
+      w.hint =
+        guns[t.kind] +
+        " · Aim at " +
+        ["the front of the pack", "the strongest enemy", "the fastest enemy"][
+          t.priority
+        ];
+      a.sound();
+      return;
+    }
     if (Array.isArray(k)) {
       const [x, y] = k.map(Math.round);
       const hit = Object.entries(w.guns).find(([id, g]) => {
@@ -268,7 +300,7 @@ export const fort = {
         if (
           u.hp > 0 &&
           Math.hypot(px - x, py - y) < reach(t) &&
-          (!target || target.d < u.d)
+          prefer(t, u, target)
         )
           target = u;
       }
@@ -277,11 +309,20 @@ export const fort = {
       t.angle = Math.atan2(ty - y, tx - x);
       t.cd =
         [0.42, 0.72, 1.22][t.kind] * (1 - (t.kind === 0 ? 0.12 : 0.07) * t.lv);
-      w.lasers.push({ x, y, tx, ty, kind: t.kind, life: 0.16 });
+      w.lasers.push({
+        x,
+        y,
+        tx,
+        ty,
+        kind: t.kind,
+        life: 0.16,
+        radius: 60 + 17 * t.lv,
+      });
       for (const u of w.units) {
         if (
           u !== target &&
-          (t.kind !== 2 || Math.abs(u.d - target.d) > 60 + 17 * t.lv)
+          (t.kind !== 2 ||
+            Math.hypot(at(u.d)[0] - tx, at(u.d)[1] - ty) > 60 + 17 * t.lv)
         )
           continue;
         u.hp -= [4, 5, 11][t.kind] * t.lv;
@@ -389,6 +430,11 @@ export const fort = {
       disk(c, "#293359", x, y, 21);
       const dx = Math.cos(gun.angle) * 28,
         dy = Math.sin(gun.angle) * 28;
+      if (gun.lv > 1)
+        for (let j = 0; j < gun.lv; j++) {
+          const r = (TAU * j) / gun.lv + gun.angle + Math.PI / 2;
+          disk(c, ink[gun.kind], x + 21 * Math.cos(r), y + 21 * Math.sin(r), 4);
+        }
       line(c, "#182445", 14, x, y, x + dx, y + dy);
       line(c, ink[gun.kind], 8, x, y, x + dx, y + dy);
       disk(c, ink[gun.kind], x, y, 15);
@@ -409,7 +455,15 @@ export const fort = {
     }
     for (const l of w.lasers) {
       line(c, ink[l.kind], 5, l.x, l.y, l.tx, l.ty);
-      if (l.kind === 2) disk(c, "#ff835986", l.tx, l.ty, 44);
+      if (l.kind === 2) {
+        const r = (l.radius || 77) * Math.min(1, 1.25 - l.life * 6);
+        disk(c, "#ff835941", l.tx, l.ty, r);
+        c.strokeStyle = "#ffd487";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(l.tx, l.ty, r, 0, TAU);
+        c.stroke();
+      }
     }
     rect(c, "#11273c", 0, 0, 720, 47);
     txt(c, "♥ " + w.hp, 54, 23, 23, "#ff99aa");
@@ -423,6 +477,12 @@ export const fort = {
       19,
       "#85ffda",
     );
+    const boss = w.units.find((u) => u.kind === 3);
+    if (boss) {
+      rect(c, "#341632", 234, 49, 252, 24, 10);
+      txt(c, "BOSS", 273, 61, 14, "#ffdda9");
+      rect(c, "#fe656d", 305, 56, (170 * boss.hp) / boss.max, 10, 4);
+    }
     rect(c, "#102538ed", 0, 450, 720, 30);
     txt(c, w.hint, 360, 465, 17);
   },

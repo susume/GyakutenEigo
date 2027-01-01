@@ -143,6 +143,10 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       shake = Math.max(0, shake - dt * 38);
     }
     game.paint(c, w, age);
+    if (game.camera) {
+      const [x, y] = game.camera(w);
+      c.translate(-x, -y);
+    }
     for (let i = fx.length - 1; i >= 0; i--) {
       const p = fx[i];
       p.life -= dt;

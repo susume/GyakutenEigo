@@ -30,6 +30,8 @@ function guest(w, i) {
 function seat(w) {
   w.clients = [0, 1, 2, 3].map((i) => guest(w, i));
   w.selected = 0;
+  w.combo = 0;
+  w.clock = 0;
   w.served = 0;
   w.hint = "Choose a guest, then tap their order below";
 }
@@ -50,7 +52,7 @@ function refill(w) {
 export const bistro = {
   title: "Pudding Street",
   genre: "CAFÉ MANAGEMENT",
-  help: "Tap a guest, then serve their food in order. Fast service earns combo tips. Restock with English and improve your shop after each day. Keep at least one heart.",
+  help: "Tap a guest, then serve their food in order. Serve again within five seconds to build a combo. Gold orders pay double. Restock with English and improve your shop after each day. Keep at least one heart.",
   start() {
     const w = {
       score: 0,
@@ -127,16 +129,24 @@ export const bistro = {
       return;
     }
     w.combo++;
+    w.clock = 5;
     w.served++;
-    const tip =
+    let tip =
       Math.floor((client.wait / client.max) * 6) +
       Math.min(12, w.combo) +
       w.tips * 3;
+    if (client.gold) tip *= 2;
     w.score += tip * 10;
     w.coins += tip;
     w.hint = "Perfect! +" + tip + " coins · " + w.combo + "× combo";
     a.burst(x(w.selected), 194, "#ffe282", "+" + tip, 16);
     w.clients[w.selected] = guest(w, 0);
+    if (w.served % 4 === 2) {
+      const vip = w.clients[w.selected];
+      vip.gold = true;
+      vip.max *= 0.7;
+      vip.wait = vip.max;
+    }
     w.selected = w.clients.indexOf(
       w.clients.reduce((p, q) => (p.wait < q.wait ? p : q)),
     );
@@ -184,6 +194,11 @@ export const bistro = {
     for (const g of w.clients) g.wait = Math.min(g.max, g.wait + 4);
   },
   tick(w, a, d) {
+    w.clock = Math.max(0, (w.clock || 0) - d);
+    if (!w.clock && w.combo) {
+      w.combo = 0;
+      w.hint = "Serve the next guest to start a combo";
+    }
     w.clients.forEach((g, i) => {
       if (w.over) return;
       g.wait -= d;
@@ -236,6 +251,10 @@ export const bistro = {
           g.order.length === 3 ? 0.78 : 1,
         ),
       );
+      if (g.gold) {
+        rect(c, "#ffcd42", cx - 47, 71, 94, 26, 9);
+        txt(c, "★ 2× TIP", cx, 84, 16, "#663502");
+      }
       if (chosen) star(c, cx - 65, 99, 16, "#ff922b");
       rect(c, "#622c4e", cx - 65, 274, 130, 11, 6);
       rect(
@@ -268,6 +287,12 @@ export const bistro = {
         21,
         w.stock[i] ? "#4b2941" : "#c8364f",
       );
+    }
+    if (w.combo && w.clock) {
+      rect(c, "#592e46", 0, 291, 720, 19);
+      rect(c, "#ffb134", 0, 293, (720 * w.clock) / 5, 15);
+      rect(c, "#592e46", 304, 286, 112, 28, 10);
+      txt(c, w.combo + "× COMBO", 360, 300, 16, "#fff9ad");
     }
     rect(c, "#452442", 0, 0, 720, 49);
     txt(c, "DAY " + w.day, 70, 24, 22, "#ffe7ba");

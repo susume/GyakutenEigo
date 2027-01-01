@@ -21,3 +21,11 @@ Run `node --test scripts/arcade/*.test.mjs`. Test a text set with at least two q
 Use /arcade/?demo=1 for no-login practice with sample English and Japanese questions. Practice saves separately on the device and never posts results. Open each game online once before using it offline.
 
 Assigned units use the same five games with the teacher's questions. Play pauses for English at power-ups in Glow Grove and Skywatch 88, between Orchard Guard waves, for Pudding Street supplies and improvements, and every 4, 6 or 9 Prism Drop pieces depending on pace. A missed answer shows the correction before another attempt. Choose a reward to continue. Each game keeps its own progress. The five games use save slots 6 through 10. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
+
+### Balance and controls
+
+In Glow Grove, drag away from the hero or use WASD or the arrow keys to explore the 2160 × 1600 forest. The minimap shows springs in green, enemies in red, bosses in gold and the hero in white. Each spring gives one heart or two XP once per wave. Watch the red attack line and sidestep. Every wave requires defeating a boss.
+
+In both shooters, keeping a weapon adds a star and increases its damage with diminishing returns. Switching preserves each weapon's rank for the rest of the run. Side shots are weaker than the main shot. Homing missiles have limited turning speed and flight time. In Skywatch, consecutive kills within 2.8 seconds increase score until the player takes a hit or the timer expires.
+
+Select a tower and tap Aim or press T to change targeting. In Pudding Street, serve the next guest within five seconds to continue a combo. Gold orders have shorter patience and double tips. In Prism Drop use Hold or C once per placement to set a piece aside or swap with the held piece.

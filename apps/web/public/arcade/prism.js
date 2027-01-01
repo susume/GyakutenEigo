@@ -85,6 +85,7 @@ function land(w, a) {
   }
   w.level = 1 + Math.floor(w.cleared / 22);
   w.pieces++;
+  w.swapped = false;
   if (chain) {
     a.sound(450, 0.22, 1350);
     w.bestChain = Math.max(w.bestChain, chain);
@@ -142,12 +143,13 @@ function gem(c, x, y, n, ghost = false) {
 export const prism = {
   title: "Prism Drop",
   genre: "FALLING GEMS",
-  help: "Start with pairs in three colours. Connect four matching gems or fill a row. Cascades multiply your score. Arrows move, ↑ rotates, Space drops. Tap the board to rotate or move sideways.",
+  help: "Start with pairs in three colours. Connect four matching gems or fill a row. Hold saves one piece. Swap once per drop. Arrows move, ↑ rotates, Space drops. Tap the board to rotate or move sideways.",
   buttons: [
     ["ArrowLeft", "◀"],
     ["ArrowUp", "Rotate"],
     ["ArrowRight", "▶"],
     ["Space", "Drop"],
+    ["KeyC", (w) => (w.swapped ? "Used" : w.hold ? "Swap" : "Hold")],
   ],
   restore(w) {
     if (w.board.length !== 112) return;
@@ -182,6 +184,29 @@ export const prism = {
     w.score +
     " points",
   action(w, k, a) {
+    if (k === "KeyC") {
+      if (w.swapped) return;
+      const next = w.hold ?? w.next;
+      if (!fits(w, 4, 0, next)) {
+        a.sound(140);
+        return;
+      }
+      // Store the unrotated piece so it always fits the top row.
+      const waiting = w.p.map(([, , v], i) => [[0, 1, -1][i], 0, v]);
+      if (w.p.length > 3) {
+        return;
+      }
+      if (w.hold) {
+        w.p = next;
+        w.x = 4;
+        w.y = 0;
+        w.timer = 0;
+      } else push(w);
+      w.hold = waiting;
+      w.swapped = true;
+      a.sound(340, 0.1, 620);
+      return;
+    }
     if (Array.isArray(k)) {
       if (k[0] < X || k[0] >= X + W * S) return;
       const dx = Math.floor((k[0] - X) / S) - w.x;
@@ -274,12 +299,23 @@ export const prism = {
       gem(c, X + (w.x + i) * S, Y + (ghost + j) * S, v, true);
       gem(c, X + (w.x + i) * S, Y + (w.y + j) * S, v);
     }
+    if (w.hold) {
+      txt(
+        c,
+        w.swapped ? "HELD" : "SWAP",
+        108,
+        408,
+        16,
+        w.swapped ? "#a5baff" : "#82eed4",
+      );
+      for (const [i, j, v] of w.hold) gem(c, 88 + i * S, 424 + j * S, v);
+    }
     txt(c, "NEXT", 596, 70, 19, "#82eed4");
     for (const [i, j, v] of w.next) gem(c, 573 + i * S, 105 + j * S, v);
     for (const [i, [title, value]] of [
       ["SCORE", w.score],
       ["LEVEL", w.level],
-      ["CHAIN", w.bestChain + "×"],
+      ["BEST CHAIN", w.bestChain + "×"],
     ].entries()) {
       txt(c, title, 112, 92 + i * 122, 19, "#a5baff");
       txt(c, value, 112, 137 + i * 122, 34);
