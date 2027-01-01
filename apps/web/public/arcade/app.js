@@ -1,3 +1,6 @@
+import { mountSolo } from "./session.js";
+import { cover } from "./studio.js";
+const demo = new URLSearchParams(location.search).get("demo") === "1";
 import { mount, preview } from "./play.js";
 import {
   catalog,
@@ -80,6 +83,10 @@ async function request(data = {}) {
   return res.json();
 }
 function persist() {
+  if (demo)
+    return storage("practice-v1", state)
+      .then(() => true)
+      .catch(() => false);
   return Promise.all([
     storage(id(), { unit, state, alias, revision, dirty, writer }),
     storage("world:" + key, { games: state.games, played: state.played }),
@@ -91,6 +98,12 @@ function persist() {
     });
 }
 function change() {
+  if (demo) {
+    persist().then((ok) =>
+      notice(ok ? "Practice · saved locally" : "Practice · temporary"),
+    );
+    return;
+  }
   version++;
   dirty = true;
   notice("Saving locally…");
@@ -99,6 +112,7 @@ function change() {
   });
 }
 async function sync() {
+  if (demo) return;
   if (!state || syncing || !dirty) return;
   syncing = true;
   const sent = version;
@@ -106,7 +120,13 @@ async function sync() {
     const data = await request({
       alias,
       revision,
-      state: { ...state, writer },
+      state: JSON.parse(
+        JSON.stringify({ ...state, writer }, (k, v) =>
+          typeof v === "number" && !Number.isInteger(v)
+            ? Math.round(v * 1000) / 1000
+            : v,
+        ),
+      ),
     });
     revision = data.revision;
     dirty = sent !== version;
@@ -214,7 +234,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-4";
+const cacheName = "gyakuten-arcade-5";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -322,8 +342,34 @@ function showLibrary() {
       modeFor(unit).repeats +
       " correct answers in a row. Every third correct answer in a game earns a bonus.",
   );
-  const grid = add(main, "div", "", "grid");
+  const featured = add(main, "div", "", "featured");
+  const legacy = add(main, "details", "", "panel classics");
+  add(legacy, "summary", "More games · これまでのゲーム");
+  const grid = add(legacy, "div", "", "grid");
   games.forEach((g, i) => {
+    if (i >= 6) {
+      const card = button(featured, "", () => openGame(i, card), "feature");
+      const image = add(card, "canvas");
+      image.width = 720;
+      image.height = 480;
+      image.setAttribute("aria-hidden", "true");
+      cover(image.getContext("2d"), g.id);
+      add(card, "small", g.intro.toUpperCase());
+      add(card, "h2", g.title);
+      const w = state.games[i];
+      add(
+        card,
+        "span",
+        w
+          ? "Best " +
+              Math.max(w.best || 0, w.score) +
+              " · " +
+              (w.over ? "Replay" : "Resume") +
+              " →"
+          : g.art + " →",
+      );
+      return;
+    }
     const card = button(grid, "", () => openGame(i, card), "card");
     if (i >= 3) card.style.order = "-1";
     const world = state.games[i];
@@ -381,10 +427,28 @@ function showLibrary() {
 function render(message = "") {
   unmount?.();
   unmount = undefined;
+  document.body.classList.toggle("playing", active >= 6);
   main.replaceChildren();
+  if (active >= 6) {
+    const g = games[active];
+    unmount = mountSolo(
+      g,
+      state.games[active],
+      add(main, "section"),
+      unit,
+      state,
+      change,
+      () => {
+        active = undefined;
+        render();
+      },
+    );
+    window.scrollTo(0, 0);
+    return;
+  }
   const nav = add(main, "nav");
   add(nav, "small", alias + "　/　" + code);
-  button(nav, "Sync now", () => sync(), "quiet");
+  if (!demo) button(nav, "Sync now", () => sync(), "quiet");
   button(
     nav,
     "Exit",
@@ -438,6 +502,7 @@ function render(message = "") {
   bar.setAttribute("aria-label", "Mastery");
   if (active === undefined) {
     showLibrary();
+    if (demo) return;
     const d = add(main, "details", "", "panel");
     add(d, "summary", "Save your private recovery key · 復元キー");
     add(
@@ -677,4 +742,29 @@ async function recent() {
     "quiet",
   );
 }
-recent().catch(() => {});
+async function practiceSession() {
+  const { practice } = await import("./practice.js");
+  unit = practice;
+  code = "Sample questions";
+  alias = "Practice";
+  try {
+    db = await openDB();
+    state = await storage("practice-v1");
+  } catch {}
+  state ??= {
+    attempts: 0,
+    correct: 0,
+    streaks: unit.questions.map(() => 0),
+    tickets: 0,
+    games: games.map(() => null),
+    played: 0,
+  };
+  await cachedGames().catch(() => {});
+  notice("Practice · device only");
+  render();
+}
+if (demo)
+  practiceSession().catch(() =>
+    notice("Could not open practice. Please reload online."),
+  );
+else recent().catch(() => {});

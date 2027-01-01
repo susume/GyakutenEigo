@@ -6,6 +6,11 @@ export const catalog = [
   ["race", "Slipstream Rally", "Three circuits · Four drivers", "🏎️"],
   ["trail", "Sky Post", "Five islands · One courier", "🌄"],
   ["island", "Lantern Isles", "Mine · craft · build", "🏝️"],
+  ["grove", "Glow Grove", "Survive the swarm", "Gather shards & evolve"],
+  ["fort", "Orchard Guard", "Tower defence", "Build a defence for 12 waves"],
+  ["bistro", "Pudding Street", "Café management", "Run a ten-day café"],
+  ["prism", "Prism Drop", "Falling gems", "Match four & chain cascades"],
+  ["jet", "Skywatch 88", "Arcade shooter", "Battle waves of airships"],
 ].map(([id, title, intro, art]) => ({ id, title, intro, art }));
 // Rewards are stored with each game. The two timed games measure active seconds.
 const modes = {
@@ -56,6 +61,7 @@ export function recordAnswer(state, index, ok, unit = {}, slot) {
     if (bonus) state.reserve += 1;
     return bonus ? "+2 saved answers · Streak bonus!" : "+1 saved answer";
   }
+  if (slot === null) return "";
   const w = state.games[slot];
   const amount = mode.amount[slot];
   w.fuel = (w.fuel || 0) + amount;

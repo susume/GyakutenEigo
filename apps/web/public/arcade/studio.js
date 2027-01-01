@@ -1,0 +1,231 @@
+// Original canvas artwork. All coordinates are in a 720 × 480 playfield.
+export const TAU = Math.PI * 2,
+  clamp = (v, a, b) => Math.max(a, Math.min(v, b)),
+  pick = (a) => a[Math.floor(Math.random() * a.length)];
+export function rect(c, col, x, y, w, h, r = 0) {
+  c.fillStyle = col;
+  if (!r) return c.fillRect(x, y, w, h);
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
+}
+export function disk(c, col, x, y, r, ry = r) {
+  c.fillStyle = col;
+  c.beginPath();
+  c.ellipse(x, y, r, ry, 0, 0, TAU);
+  c.fill();
+}
+export function line(c, col, w, ...pts) {
+  c.strokeStyle = col;
+  c.lineWidth = w;
+  c.lineJoin = c.lineCap = "round";
+  c.beginPath();
+  for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.stroke();
+}
+export function poly(c, col, ...pts) {
+  c.fillStyle = col;
+  c.beginPath();
+  for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.closePath();
+  c.fill();
+}
+export function txt(c, t, x, y, size = 20, color = "#fff", align = "center") {
+  c.textAlign = align;
+  c.textBaseline = "middle";
+  c.fillStyle = color;
+  c.font = "900 " + size + "px system-ui,sans-serif";
+  c.fillText(t, x, y);
+}
+export function bg(c, a, b) {
+  let g = c.createLinearGradient(0, 0, 0, 480);
+  g.addColorStop(0, a);
+  g.addColorStop(1, b);
+  rect(c, g, 0, 0, 720, 480);
+}
+export function star(c, x, y, s, color = "#fff8a4") {
+  poly(
+    c,
+    color,
+    x,
+    y - s,
+    x + s * 0.26,
+    y - s * 0.27,
+    x + s,
+    y,
+    x + s * 0.26,
+    y + s * 0.27,
+    x,
+    y + s,
+    x - s * 0.26,
+    y + s * 0.27,
+    x - s,
+    y,
+    x - s * 0.26,
+    y - s * 0.27,
+  );
+}
+export const colors = [
+  "#ff6986",
+  "#67eed5",
+  "#ffcd58",
+  "#ada0ff",
+  "#6fc5ff",
+  "#f5a570",
+];
+export function critter(c, x, y, s, i, t = 0) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  const col = colors[i % 6],
+    edge = "#242043";
+  const ear = i % 3;
+  disk(c, "#100d2a40", 0, 18, 22, 6);
+  c.scale(1, 1 + Math.sin(t * 6 + i) * 0.045);
+  for (let f of [-1, 1]) {
+    if (ear === 0) poly(c, col, f * 22, -5, f * 19, -29, f * 3, -12);
+    if (ear === 1) {
+      disk(c, col, 13 * f, -18, 6, 15);
+      disk(c, "#fff9dd", 13 * f, -19, 2, 9);
+    }
+    if (ear === 2) {
+      disk(c, edge, 15 * f, -13, 10);
+      disk(c, col, 15 * f, -13, 7);
+    }
+    disk(c, edge, 11 * f, 16, 8, 5);
+  }
+  rect(c, edge, -24, -18, 48, 36, 16);
+  rect(c, col, -22, -18, 44, 33, 15);
+  disk(c, "#fff6dd", 0, 6, 14, 8);
+  for (let f of [-1, 1]) {
+    disk(c, edge, 9 * f, -2, 3, 5);
+    disk(c, "white", 9 * f + 1, -4, 1.3);
+    disk(c, "#e44f685f", 16 * f, 4, 4, 2);
+  }
+  line(c, edge, 1.8, -3, 5, 0, 7, 3, 5);
+  c.restore();
+}
+export function ship(c, x, y, s, col, angle = 0) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.scale(s, s);
+  for (const f of [-1, 1]) {
+    poly(c, "#101839", 0, -14, 34 * f, 10, 34 * f, 20, 0, 12);
+    poly(c, col, 0, -17, 32 * f, 10, 32 * f, 15, 0, 6);
+    poly(c, "#f0ffff", 6 * f, -9, 18 * f, 1, 18 * f, 10, 5 * f, 7);
+    rect(c, "#162348", f * 17 - 3, -6, 6, 22, 2);
+    rect(c, col, f * 17 - 2, -8, 4, 15, 2);
+    poly(c, col, 0, 6, 14 * f, 23, 0, 18);
+  }
+  poly(c, "#f5ffff", 0, -31, 9, 6, 0, 21, -9, 6);
+  disk(c, "#19345d", 0, -4, 5, 10);
+  disk(c, "#36dcff", 0, -7, 3, 6);
+  c.restore();
+}
+export function food(c, x, y, i, s = 1) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  disk(c, "#49244545", 2, 17, 26, 7);
+  if (i === 0) {
+    rect(c, "#9f4d2b", -25, -10, 50, 30, 12);
+    rect(c, "#ffd25c", -25, -14, 50, 28, 12);
+    rect(c, "#f48983", -25, -15, 50, 23, 12);
+    for (let n = 0; n < 7; n++)
+      rect(
+        c,
+        n % 2 ? "#fff5c2" : "#6e507b",
+        n * 6 - 19,
+        (n % 3) * 5 - 10,
+        4,
+        3,
+        1,
+      );
+    disk(c, "#9f4d2b", 0, -6, 8, 4);
+  } else if (i === 1) {
+    disk(c, "#fff4e0", 17, 0, 13);
+    disk(c, "#d47652", 17, 0, 8);
+    rect(c, "#fffaf1", -20, -11, 39, 33, 11);
+    disk(c, "#804534", 0, -10, 19, 6);
+    disk(c, "#eac29b", 0, -10, 11, 4);
+    for (let n of [-8, 5]) line(c, "#fff7db", 3, n, -21, n + 2, -25, n, -31);
+  } else if (i === 2) {
+    rect(c, "#ffbb52", -25, 4, 50, 15, 7);
+    rect(c, "#65b356", -27, 0, 54, 7, 4);
+    rect(c, "#783c27", -27, -8, 54, 10, 4);
+    poly(c, "#ffdc46", -26, -8, 5, 2, 26, -8);
+    rect(c, "#fa9841", -25, -21, 50, 15, 9);
+    for (let n of [-12, 0, 11]) disk(c, "white", n, -15, 2, 1);
+  } else {
+    poly(c, "#ef9341", -14, 0, 14, 0, 0, 27);
+    disk(c, "#84efd0", 0, -4, 17);
+    disk(c, "#ff88ac", 0, -19, 13);
+    disk(c, "#e44859", 0, -32, 6);
+  }
+  c.restore();
+}
+export function cover(c, id) {
+  const i = ["grove", "fort", "bistro", "prism", "jet"].indexOf(id);
+  bg(
+    c,
+    ["#293264", "#17686a", "#e76565", "#332882", "#183981"][i],
+    ["#582974", "#74cc90", "#ffd477", "#171133", "#10a9c0"][i],
+  );
+  for (let n = 0; n < 49; n++)
+    star(c, (n * 137) % 713, (n * 37) % 480, 3 + (n % 8), "#ffffff70");
+  if (i === 0) {
+    for (let j = 0; j < 12; j++) {
+      const a = (j * TAU) / 12;
+      critter(c, 360 + 268 * Math.cos(a), 246 + 184 * Math.sin(a), 1.9, j);
+    }
+    disk(c, "#8df5ff55", 360, 245, 148);
+    critter(c, 360, 250, 5.4, 1);
+    star(c, 476, 145, 50);
+  }
+  if (i === 1) {
+    const pts = [0, 120, 183, 120, 183, 340, 520, 340, 520, 125, 720, 125];
+    line(c, "#224661", 80, ...pts);
+    line(c, "#ffce86", 65, ...pts);
+    for (let j = 0; j < 4; j++) critter(c, 110 + j * 94, 338, 1.6, j);
+    for (let j = 0; j < 3; j++) {
+      const x = 185 + j * 176;
+      disk(c, "#152f4f", x, 180, 75);
+      disk(c, colors[j + 1], x, 155, 67);
+      poly(c, "#fffdd4", x, 78, x + 42, 148, x, 214, x - 42, 148);
+      star(c, x, 139, 32, colors[j + 1]);
+    }
+  }
+  if (i === 2) {
+    for (let j = 0; j < 10; j++)
+      rect(c, j % 2 ? "#fffbdd" : "#e54659", j * 72, -20, 72, 116, 25);
+    critter(c, 355, 242, 5, 2);
+    rect(c, "#b54949", 0, 318, 720, 162);
+    for (let j = 0; j < 4; j++) food(c, 105 + 171 * j, 357, j, 2.65);
+  }
+  if (i === 3)
+    for (let j = 0; j < 8; j++)
+      for (let k = 0; k < 5; k++) {
+        if (k < Math.abs(4 - j) * 0.65 && k !== 0) continue;
+        const x = 77 + 81 * j,
+          y = 72 + 81 * k;
+        rect(c, colors[(j * 3 + k) % 5], x - 37, y - 37, 74, 74, 16);
+        star(c, x, y, 22);
+      }
+  if (i === 4) {
+    for (let j = 0; j < 28; j++)
+      line(
+        c,
+        "#8ffcff65",
+        5,
+        (j * 73) % 725,
+        (j * 37) % 440,
+        (j * 73) % 725,
+        ((j * 37) % 440) + 87,
+      );
+    ship(c, 165, 172, 2.3, "#ff6a87", Math.PI);
+    ship(c, 570, 120, 2, "#ffb441", Math.PI);
+    ship(c, 377, 276, 5.2, "#42fbe8", 0.24);
+    star(c, 206, 349, 56);
+  }
+}

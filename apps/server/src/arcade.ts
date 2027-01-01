@@ -11,6 +11,11 @@ const titles: Record<string, string> = {
   race: "Slipstream Rally",
   trail: "Sky Post",
   island: "Lantern Isles",
+  grove: "Glow Grove",
+  fort: "Orchard Guard",
+  bistro: "Pudding Street",
+  prism: "Prism Drop",
+  jet: "Skywatch 88",
 };
 const owner = (req: Request) =>
   (req as Request & { user: TeacherUser }).user.id;

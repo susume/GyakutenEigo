@@ -13,7 +13,7 @@ import { readFile } from "node:fs/promises";
 const sample = () => ({ attempts: 0, correct: 0, streaks: [0, 0], tickets: 0 });
 test("stable slots, on-demand modules, teacher and server IDs", async () => {
   assert.deepEqual(
-    catalog.map((g) => g.id),
+    catalog.slice(0, 6).map((g) => g.id),
     ["keep", "reef", "tiles", "race", "trail", "island"],
   );
 
@@ -57,7 +57,7 @@ test("six game economies scale with pace and apply bonuses once every three corr
     ["balanced", [2, 2, 5, 20, 20, 12], 2],
     ["relaxed", [4, 4, 8, 40, 40, 24], 3],
   ]) {
-    for (const [i, g] of catalog.entries()) {
+    for (const [i, g] of catalog.slice(0, 6).entries()) {
       const mod = await import("../../apps/web/public/arcade/" + g.id + ".js");
       const w = mod[g.id].start(),
         s = sample();

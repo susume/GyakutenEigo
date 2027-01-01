@@ -1,0 +1,385 @@
+import { txt, disk, rect, star } from "./studio.js";
+import { modeFor, recordAnswer } from "./library.js";
+
+export function chooseQuestion(unit, state, last) {
+  const pool = unit.questions
+    .map((_, i) => i)
+    .filter((i) => i !== last || unit.questions.length === 1);
+  const min = Math.min(...pool.map((i) => state.streaks[i]));
+  const group = pool.filter((i) => state.streaks[i] === min);
+  const index = group[Math.floor(Math.random() * group.length)];
+  const order = unit.questions[index].choices.map((_, i) => i);
+  for (let j = order.length - 1; j > 0; j--) {
+    const k = Math.floor(Math.random() * (j + 1));
+    [order[j], order[k]] = [order[k], order[j]];
+  }
+  return { index, order };
+}
+export function mountSolo(game, w, root, unit, state, save, exit) {
+  const ctrl = new AbortController(),
+    held = new Set(),
+    fx = [];
+  let audio,
+    muted = false,
+    last = 0,
+    frame,
+    age = 0,
+    paused = true,
+    target = null,
+    lastQ = -1,
+    since = 0,
+    shake = 0;
+  try {
+    muted = localStorage.getItem("solo-muted") === "1";
+  } catch {}
+  const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pace = modeFor(unit).bonus;
+  function listen(el, event, fn) {
+    el.addEventListener(event, fn, { signal: ctrl.signal });
+  }
+  function make(parent, tag, text = "", className = "") {
+    const n = document.createElement(tag);
+    n.textContent = text;
+    n.className = className;
+    parent.append(n);
+    return n;
+  }
+  function btn(parent, t, fn, cls = "") {
+    const n = make(parent, "button", t, cls);
+    n.onclick = fn;
+    return n;
+  }
+  function sound(freq = 530, length = 0.08, end = 820) {
+    if (!audio || muted || audio.state !== "running") return;
+    const now = audio.currentTime,
+      o = audio.createOscillator(),
+      v = audio.createGain();
+    o.type = "triangle";
+    o.frequency.value = freq;
+    o.frequency.exponentialRampToValueAtTime(end, now + length);
+    v.gain.setValueAtTime(0.095, now);
+    v.gain.exponentialRampToValueAtTime(0.0001, now + length);
+    o.connect(v).connect(audio.destination);
+    o.start();
+    o.stop(now + length);
+  }
+  function enableSound() {
+    if (!muted && window.AudioContext) {
+      audio ??= new AudioContext();
+      audio.resume().catch(() => {});
+    }
+  }
+  function persist() {
+    state.played = Date.now();
+    w.best = Math.max(w.best || 0, w.score);
+    save();
+  }
+  function burst(x, y, color, text = "", n = 8) {
+    for (let i = 0; i < (motion ? n : 0); i++)
+      fx.push({
+        x,
+        y,
+        color,
+        dx: Math.random() * 230 - 115,
+        dy: Math.random() * 210 - 155,
+        life: 0.46,
+      });
+    if (text) fx.push({ x, y, color, text, dx: 0, dy: -48, life: 0.86 });
+    if (fx.length > 125) fx.splice(0, fx.length - 125);
+  }
+  const api = {
+    held,
+    pace,
+    sound,
+    burst,
+    get target() {
+      return target;
+    },
+    hit() {
+      shake = motion ? 6 : 0;
+      sound(170, 0.17, 45);
+    },
+  };
+  root.className = "solo";
+  const nav = make(root, "nav");
+  btn(nav, "‹ Arcade", exit, "quiet");
+  make(nav, "strong", game.title);
+  const mute = btn(
+    nav,
+    muted ? "Sound off" : "Sound on",
+    () => {
+      muted = !muted;
+      try {
+        localStorage.setItem("solo-muted", muted ? "1" : "0");
+      } catch {}
+      mute.textContent = muted ? "Sound off" : "Sound on";
+      enableSound();
+      sound();
+    },
+    "quiet",
+  );
+  const pauseButton = btn(
+    nav,
+    "Pause",
+    () => {
+      if (!paused) pause();
+    },
+    "quiet",
+  );
+  const canvas = make(root, "canvas");
+  canvas.width = 1080;
+  canvas.height = 720;
+  canvas.setAttribute("aria-label", game.title);
+  const c = canvas.getContext("2d");
+  c.scale(1.5, 1.5);
+  const pad = make(root, "div", "", "solo-pad"),
+    overlay = make(root, "div", "", "solo-modal");
+  const status = make(root, "small");
+  function draw(dt = 0) {
+    c.save();
+    if (shake > 0) {
+      c.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      shake = Math.max(0, shake - dt * 38);
+    }
+    game.paint(c, w, age);
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const p = fx[i];
+      p.life -= dt;
+      p.x += p.dx * dt;
+      p.y += p.dy * dt;
+      if (p.life < 0) {
+        fx.splice(i, 1);
+        continue;
+      }
+      c.globalAlpha = Math.min(1, p.life * 4);
+      if (p.text) {
+        txt(c, p.text, p.x + 1, p.y + 2, 20, "#171430");
+        txt(c, p.text, p.x, p.y, 20, p.color);
+      } else disk(c, p.color, p.x, p.y, 3 + p.life * 4);
+    }
+    c.restore();
+  }
+  function refresh() {
+    status.textContent =
+      game.status(w) +
+      "   ·   Best " +
+      Math.max(w.best || 0, w.score) +
+      "   ·   " +
+      state.correct +
+      " correct";
+    game.buttons.forEach(([key, label], i) => {
+      pad.children[i].textContent =
+        typeof label === "function" ? label(w) : label;
+    });
+  }
+  function stop() {
+    paused = true;
+    cancelAnimationFrame(frame);
+    held.clear();
+    target = null;
+    pad.inert = true;
+    pauseButton.disabled = true;
+    persist();
+    draw();
+    refresh();
+  }
+  function dialog(tag, title, desc) {
+    overlay.hidden = false;
+    overlay.replaceChildren();
+    make(overlay, "small", tag);
+    make(overlay, "h2", title);
+    if (desc) make(overlay, "p", desc);
+    overlay.scrollTop = 0;
+  }
+  function resume() {
+    enableSound();
+    if (w.over || w.gate) return interrupt();
+    paused = false;
+    pad.inert = false;
+    pauseButton.disabled = false;
+    overlay.hidden = true;
+    last = performance.now();
+    overlay.replaceChildren();
+    frame = requestAnimationFrame(loop);
+    sound(330, 0.1, 780);
+  }
+  function pause() {
+    stop();
+    dialog("PAUSED · " + game.status(w), "Take a breather", game.help);
+    btn(overlay, "Resume", resume);
+    btn(overlay, "Save & leave", exit, "quiet");
+  }
+  function options() {
+    const gate = w.gate;
+    dialog(
+      gate.bonus ? "STREAK BONUS  ✦" : "CORRECT  ✓",
+      gate.title,
+      gate.note,
+    );
+    const menu = make(overlay, "div", "", "solo-options");
+    gate.options.forEach(([name, detail], i) => {
+      const b = btn(menu, name, () => {
+        if (w.gate !== gate) return;
+        game.reward(w, i, gate.bonus, pace);
+        w.gate = null;
+        persist();
+        refresh();
+        resume();
+      });
+      make(b, "span", detail);
+    });
+  }
+  function question() {
+    const gate = w.gate;
+    if (gate.earned) return options();
+    const { index, order } = chooseQuestion(unit, state, lastQ);
+    const q = unit.questions[index];
+    dialog(
+      gate.title + "   /   " + (gate.remaining || 1) + " left",
+      q.prompt,
+      gate.why,
+    );
+    const list = make(overlay, "div", "", "solo-answers");
+    for (const i of order)
+      btn(list, q.choices[i], () => {
+        if (!list.isConnected) return;
+        lastQ = index;
+        const ok = i === q.answer;
+        recordAnswer(state, index, ok, unit, null);
+        if (ok) {
+          gate.remaining = (gate.remaining || 1) - 1;
+          if (state.run % 3 === 0) gate.bonus = pace;
+          if (!gate.remaining) gate.earned = true;
+          sound(560, 0.16, 1400);
+        } else sound(340, 0.14, 150);
+        persist();
+        refresh();
+        if (ok && gate.earned && !q.explanation) return options();
+        dialog(
+          ok ? "CORRECT  ✓" : "REVIEW · もう一度",
+          q.choices[q.answer],
+          q.explanation ||
+            (!ok ? "Try the next question. Your game is paused." : ""),
+        );
+        btn(overlay, ok ? "Continue" : "Try again", question);
+      });
+  }
+  function interrupt() {
+    stop();
+    if (w.over) {
+      dialog(
+        "SCORE " + w.score + "   ·   BEST " + w.best,
+        w.over,
+        game.status(w),
+      );
+      btn(overlay, "Play again", () => {
+        const best = w.best;
+        for (const k of Object.keys(w)) delete w[k];
+        Object.assign(w, game.start(), { best, started: true });
+        fx.length = 0;
+        persist();
+        resume();
+      });
+      btn(overlay, "Arcade", exit, "quiet");
+    } else question();
+  }
+  function action(key) {
+    if (paused) return;
+    game.action?.(w, key, api);
+    if (w.gate || w.over) interrupt();
+    else refresh();
+  }
+  for (const [key] of game.buttons) btn(pad, "", () => action(key));
+  function point(e) {
+    const r = canvas.getBoundingClientRect();
+    return [
+      ((e.clientX - r.left) * 720) / r.width,
+      ((e.clientY - r.top) * 480) / r.height,
+    ];
+  }
+  listen(canvas, "pointerdown", (e) => {
+    if (paused) return;
+    canvas.setPointerCapture(e.pointerId);
+    target = point(e);
+    action(target);
+  });
+  listen(canvas, "pointermove", (e) => {
+    if (canvas.hasPointerCapture(e.pointerId)) target = point(e);
+  });
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+    listen(canvas, name, () => {
+      target = null;
+    });
+  listen(window, "keydown", (e) => {
+    if (paused || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === "Escape") return pause();
+    const key =
+      {
+        KeyW: "ArrowUp",
+        KeyA: "ArrowLeft",
+        KeyS: "ArrowDown",
+        KeyD: "ArrowRight",
+      }[e.code] || e.code;
+    if (
+      !key.startsWith("Arrow") &&
+      !game.buttons.some(([id]) => id === key) &&
+      key !== "Space"
+    )
+      return;
+    e.preventDefault();
+    held.add(key);
+    if (!e.repeat) action(key);
+  });
+  listen(window, "keyup", (e) =>
+    held.delete(
+      {
+        KeyW: "ArrowUp",
+        KeyA: "ArrowLeft",
+        KeyS: "ArrowDown",
+        KeyD: "ArrowRight",
+      }[e.code] || e.code,
+    ),
+  );
+  listen(window, "blur", () => {
+    if (!paused) pause();
+  });
+  listen(document, "visibilitychange", () => {
+    if (document.hidden && !paused) pause();
+  });
+  function loop(now) {
+    if (paused) return;
+    const dt = Math.min(0.06, Math.max(0, (now - last) / 1000));
+    last = now;
+    age += dt;
+    since += dt;
+    for (let t = 0; t < dt; t += 1 / 90) {
+      game.tick(w, api, Math.min(1 / 90, dt - t));
+      if (w.gate || w.over) return interrupt();
+    }
+    draw(dt);
+    if (since >= 2) {
+      persist();
+      since = 0;
+    }
+    if (Math.floor(age * 5) !== Math.floor((age - dt) * 5)) refresh();
+    frame = requestAnimationFrame(loop);
+  }
+  draw();
+  refresh();
+  pad.inert = true;
+  pauseButton.disabled = true;
+  if (w.gate || w.over) interrupt();
+  else {
+    dialog(game.genre, game.title, game.help);
+    btn(overlay, w.started ? "Resume" : "Start playing", () => {
+      w.started = true;
+      resume();
+    });
+  }
+  return () => {
+    cancelAnimationFrame(frame);
+    ctrl.abort();
+    audio?.close();
+    persist();
+  };
+}
