@@ -26,6 +26,11 @@ for (const game of [grove, jet])
     () => {
       const w = game.start();
       w.born = 12;
+      if (game === grove) {
+        game.tick(w, api, 1 / 90);
+        assert.equal(w.enemies[0].kind, 3);
+        w.enemies[0].hp = 0;
+      }
       game.tick(w, api, 1 / 90);
       const next = reward(game, w);
       assert.equal(next.level, 2);
@@ -189,3 +194,119 @@ for (const game of [jet, grove])
       assert.equal(w.skills[1], 1);
     },
   );
+test("Every Grove wave requires exactly one boss, including every third wave", () => {
+  for (let round = 1; round <= 12; round++) {
+    const w = grove.start();
+    w.round = round;
+    w.born = 9 + Math.min(26, round * 3);
+    for (let j = 0; j < 10; j++) grove.tick(w, api, 1 / 90);
+    assert.equal(w.round, round);
+    assert.equal(w.enemies.length, 1);
+    assert.equal(w.enemies[0].kind, 3);
+    w.enemies[0].hp = 0;
+    grove.tick(w, api, 1 / 90);
+    assert.equal(w.round, round + 1);
+  }
+});
+test("Grove translates old saves only once and tracks touch movement beyond one screen", () => {
+  const w = grove.start();
+  delete w.forest;
+  w.x = 360;
+  w.y = 260;
+  w.loot = [{ x: 210, y: 140, n: 1 }];
+  grove.restore(w);
+  grove.restore(w);
+  assert.equal(w.x, 1080);
+  assert.equal(w.loot[0].x, w.x - 150);
+  w.spawn = 100;
+  for (let j = 0; j < 320; j++)
+    grove.tick(w, { ...api, target: [700, 260] }, 1 / 90);
+  assert.ok(w.x > 1920);
+  assert.equal(grove.camera(w)[0], 1440);
+  w.x = 360;
+  w.y = 320;
+  w.hp = 3;
+  grove.tick(w, api, 1 / 90);
+  grove.tick(w, api, 1 / 90);
+  assert.equal(w.hp, 4);
+});
+for (const game of [grove, jet]) {
+  test(
+    game.title +
+      " keeps rank per weapon, displays upgrades and limits stacked damage",
+    () => {
+      const w = game.start();
+      w.offer = [
+        { weapon: 0, perk: 2 },
+        { weapon: 1, perk: 0 },
+      ];
+      game.reward(w, 0);
+      assert.equal(w.ranks[0], 2);
+      assert.ok(w.flash > 0 && w.upgrade.includes("Laser"));
+      game.reward(w, 1);
+      game.reward(w, 0);
+      assert.equal(w.ranks[0], 2);
+      for (let id = 0; id < 5; id++) {
+        const state = game.start();
+        Object.assign(state, {
+          weapon: id,
+          skills: [3, 3, 3, 0, 0, 0],
+          spawn: 100,
+        });
+        const boss = {
+          kind: 3,
+          x: state.x,
+          y: state.y - 190,
+          max: 10000,
+          hp: 10000,
+          phase: 0,
+          fire: 99,
+        };
+        state.enemies = [boss];
+        for (let j = 0; j < 900; j++) {
+          boss.x = state.x;
+          boss.y = state.y - 190;
+          game.tick(state, api, 1 / 90);
+        }
+        const dps = (boss.max - boss.hp) / 10;
+        assert.ok(dps > 5 && dps < 30, game.title + " " + id + " " + dps);
+      }
+    },
+  );
+}
+test("Prism hold is limited to one swap per placement", () => {
+  const w = prism.start(),
+    first = w.p;
+  prism.action(w, "KeyC", api);
+  assert.deepEqual(w.hold, first);
+  const second = w.p;
+  prism.action(w, "KeyC", api);
+  assert.equal(w.p, second);
+  prism.action(w, "Space", api);
+  prism.action(w, "KeyC", api);
+  assert.deepEqual(w.p, first);
+});
+test("Café combos expire and gold orders have shorter timers", () => {
+  const w = bistro.start();
+  for (let i = 0; i < 2; i++)
+    bistro.action(w, [w.clients[w.selected].order[0] * 180 + 90, 360], api);
+  assert.equal(w.combo, 2);
+  assert.ok(w.clients.some((g) => g.gold && g.max < 20));
+  bistro.tick(w, api, 5.1);
+  assert.equal(w.combo, 0);
+});
+test("Tower target modes cycle independently", () => {
+  const w = fort.start();
+  for (const k of [
+    "Digit1",
+    [282, 210],
+    "KeyT",
+    "Digit2",
+    [100, 200],
+    "KeyT",
+    "KeyT",
+  ])
+    fort.action(w, k, api);
+  assert.equal(w.guns[0].priority, 1);
+  assert.equal(w.guns[1].priority, 2);
+});
