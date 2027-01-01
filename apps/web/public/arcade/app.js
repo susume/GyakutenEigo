@@ -1,3 +1,4 @@
+import { fightCover } from "./ring.js";
 import { mountSolo } from "./session.js";
 import { cover } from "./studio.js";
 const demo = new URLSearchParams(location.search).get("demo") === "1";
@@ -233,7 +234,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-9";
+const cacheName = "gyakuten-arcade-10";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -332,7 +333,8 @@ function showLibrary() {
     image.width = 720;
     image.height = 480;
     image.setAttribute("aria-hidden", "true");
-    cover(image.getContext("2d"), g.id);
+    if (g.id === "prism") fightCover(image.getContext("2d"));
+    else cover(image.getContext("2d"), g.id);
     add(card, "small", g.intro.toUpperCase());
     add(card, "h2", g.title);
     const w = state.games[g.slot];

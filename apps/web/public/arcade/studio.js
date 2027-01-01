@@ -203,15 +203,6 @@ export function cover(c, id) {
     rect(c, "#b54949", 0, 318, 720, 162);
     for (let j = 0; j < 4; j++) food(c, 105 + 171 * j, 357, j, 2.65);
   }
-  if (i === 3)
-    for (let j = 0; j < 8; j++)
-      for (let k = 0; k < 5; k++) {
-        if (k < Math.abs(4 - j) * 0.65 && k !== 0) continue;
-        const x = 77 + 81 * j,
-          y = 72 + 81 * k;
-        rect(c, colors[(j * 3 + k) % 5], x - 37, y - 37, 74, 74, 16);
-        star(c, x, y, 22);
-      }
   if (i === 4) {
     for (let j = 0; j < 28; j++)
       line(
