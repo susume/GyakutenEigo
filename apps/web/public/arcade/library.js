@@ -3,7 +3,7 @@ export const catalog = [
   ["grove", "Glow Grove", "Survive the swarm", "Gather shards & evolve"],
   ["fort", "Orchard Guard", "Tower defence", "Build a defence for 12 waves"],
   ["bistro", "Pudding Street", "Café management", "Run a ten-day café"],
-  ["prism", "Prism Drop", "Falling gems", "Match four & chain cascades"],
+  ["prism", "Prism Drop", "Puzzle fighter", "Clear rows & knock out rivals"],
   ["jet", "Skywatch 88", "Arcade shooter", "Battle waves of airships"],
 ].map(([id, title, intro, art], i) => ({ id, title, intro, art, slot: 6 + i }));
 export const emptyGames = () =>

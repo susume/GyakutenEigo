@@ -133,17 +133,18 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   canvas.setAttribute("aria-label", game.title);
   const c = canvas.getContext("2d");
   c.scale(1.5, 1.5);
-  // Portrait phones can show more forest above and below the player.
+  // Give portrait games extra vertical room on phones.
   // Screen geometry is local to the device and never part of a save.
-  if (game.camera) {
+  if (game.camera || game.portrait) {
     function fit() {
       const width = root.getBoundingClientRect().width;
-      const h = Math.round(
+      let h = Math.round(
         Math.min(
           1020,
           Math.max(480, ((innerHeight - 184) * 720) / Math.max(1, width)),
         ),
       );
+      if (game.portrait && h < 750) h = 480;
       const ratio = width < 600 ? 1 : 1.5;
       Object.defineProperty(w, "viewHeight", {
         value: h,

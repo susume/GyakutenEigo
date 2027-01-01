@@ -20,7 +20,7 @@ Run `node --test scripts/arcade/*.test.mjs`. Test a text set with at least two q
 
 Use /arcade/?demo=1 for no-login practice with sample English and Japanese questions. Practice saves separately on the device and never posts results. Open each game online once before using it offline.
 
-Assigned units use the same five games with the teacher's questions. Play pauses for English at power-ups in Glow Grove and Skywatch 88, between Orchard Guard waves, for Pudding Street supplies and improvements, and every 4, 6 or 9 Prism Drop pieces depending on pace. A missed answer shows the correction before another attempt. Choose a reward to continue. Each game keeps its own progress. The five games use save slots 6 through 10. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
+Assigned units use the same five games with the teacher's questions. Play pauses for English at power-ups in Glow Grove and Skywatch 88, between Orchard Guard waves, for Pudding Street supplies and improvements, and every 4, 6 or 9 Prism Drop pieces depending on pace and after each knockout. A missed answer shows the correction before another attempt. Choose a reward to continue. Each game keeps its own progress. The five games use save slots 6 through 10. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
 
 ### Balance and controls
 
@@ -31,3 +31,9 @@ In both shooters, keeping a weapon adds a star and increases its damage with dim
 Select a tower and tap Aim or press T to change targeting. In Pudding Street, serve the next guest within five seconds to continue a combo. Gold orders have shorter patience and double tips. In Prism Drop use Hold or C once per placement to set a piece aside or swap with the held piece.
 
 Skywatch starts with four aircraft and two stars per aircraft. Damage carries between waves. On losing an aircraft, all weapon ranks drop by one to a minimum of one, and Extra Shot, Rapid Fire and More Damage each lose one upgrade if available. After the fourth aircraft, choose Continue and answer three questions correctly to resume at the same level and wave with four aircraft. Incorrect answers do not reset the count. Continuing preserves the reduced weapon ranks.
+
+### Prism Drop
+
+Fill a row for 24 damage and 10 guard. Clear multiple rows together or trigger a chain for extra damage. Matching four connected gems also lands a jab and builds guard. Guard absorbs damage before HP. The countdown advances once per piece placed. Every third enemy hit deals double damage. A winning punch cancels the counterattack for that turn.
+
+After a knockout, answer an English question and choose extra healing, a double hit or a shield. Each new fight starts with an empty board and restores 15 HP up to 100. Six rivals cycle with increasing HP and attack power. They attack more often as you advance, down to every three drops. Losing all HP or filling the board ends the run.

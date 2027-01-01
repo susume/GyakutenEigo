@@ -72,7 +72,69 @@ test("Six drops unlock shatter on balanced pace", () => {
     w.board.fill(0);
     prism.action(w, "Space", api);
   }
+  assert.equal(w.hp, 91);
+  assert.ok(w.pending);
+  settleFight(w);
   assert.equal(reward(prism, w).board.length, 150);
+});
+function settleFight(w) {
+  for (let i = 0; i < 130; i++) prism.tick(w, api, 1 / 90);
+}
+function finishRow(w) {
+  w.board.splice(140, 10, 1, 2, 3, 2, 0, 0, 1, 2, 3, 1);
+  w.p = [
+    [0, 0, 1],
+    [1, 0, 2],
+  ];
+  prism.action(w, "Space", api);
+}
+test("Prism rows punch and build guard", () => {
+  const w = prism.start();
+  finishRow(w);
+  assert.deepEqual([w.rows, w.enemy, w.guard, w.hp], [1, 12, 10, 100]);
+});
+test("Prism winning hit cancels counter and survives saving before the quiz", () => {
+  let w = prism.start();
+  w.turns = 1;
+  w.hp = 5;
+  w.enemy = 24;
+  finishRow(w);
+  assert.deepEqual([w.wins, w.hp, w.enemy, w.strikes], [1, 5, 0, 0]);
+  w = JSON.parse(JSON.stringify(w));
+  prism.restore(w);
+  settleFight(w);
+  assert.ok(w.gate.won);
+  prism.reward(w, 1, 0);
+  w.gate = null;
+  assert.deepEqual([w.level, w.enemy, w.hp, w.guard], [2, 48, 20, 0]);
+  assert.ok(w.board.every((v) => !v));
+  finishRow(w);
+  assert.equal(w.enemy, 0);
+  assert.equal(w.boost, false);
+  settleFight(w);
+  w = reward(prism, w);
+  assert.deepEqual([w.level, w.enemy, w.delay], [3, 60, 5]);
+});
+test("Prism matching gems block part of the same turn's hit", () => {
+  const w = prism.start();
+  w.turns = 1;
+  w.board.fill(1, 142, 144);
+  w.p = [
+    [0, 0, 1],
+    [1, 0, 1],
+  ];
+  prism.action(w, "Space", api);
+  assert.deepEqual([w.enemy, w.hp, w.guard], [30, 97, 0]);
+});
+test("Prism every third attack doubles and can end the run", () => {
+  const w = prism.start();
+  w.strikes = 2;
+  w.turns = 1;
+  w.hp = 18;
+  prism.action(w, "Space", api);
+  settleFight(w);
+  assert.equal(w.hp, 0);
+  assert.match(w.over, /Knocked out/);
 });
 test("Free placement, range upgrades, collisions, sale and original tower positions", () => {
   const w = fort.start(),
@@ -127,6 +189,7 @@ test("New runs use only pairs in three colours and grant time to plan", () => {
     assert.equal(w.y, 0);
     w.board.fill(0);
     prism.action(w, "Space", api);
+    if (w.pending) settleFight(w);
     w.gate = null;
   }
 });
