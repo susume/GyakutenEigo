@@ -168,3 +168,24 @@ for (const game of [jet, grove]) {
     },
   );
 }
+for (const game of [jet, grove])
+  test(
+    game.title + " refreshes old weapon names without rerolling saved choices",
+    () => {
+      const w = game.start();
+      w.gate = { earned: true, options: [] };
+      w.offer = [
+        { weapon: 2, perk: 0 },
+        { weapon: 3, perk: 1 },
+        { weapon: 0, perk: 2 },
+      ];
+      game.restore(w);
+      assert.deepEqual(
+        w.gate.options.map((x) => x[0]),
+        ["Homing Missiles", "Dark Energy", "Keep Laser"],
+      );
+      game.reward(w, 1);
+      assert.equal(w.weapon, 3);
+      assert.equal(w.skills[1], 1);
+    },
+  );

@@ -1,31 +1,21 @@
 // Cache only same-origin static code, never student responses or external games.
-const version = "gyakuten-arcade-6";
+const version = "gyakuten-arcade-7";
 const root = self.registration.scope;
 const shell = [
   "./",
   "style.css",
   "app.js",
-  "play.js",
+
   "library.js",
-  "paint.js",
+
   "session.js",
   "studio.js",
   "combat.js",
   "practice.js",
 ].map((path) => new URL(path, root).href);
-const modules = [
-  "keep",
-  "reef",
-  "tiles",
-  "race",
-  "trail",
-  "island",
-  "grove",
-  "fort",
-  "bistro",
-  "prism",
-  "jet",
-].map((id) => root + id + ".js");
+const modules = ["grove", "fort", "bistro", "prism", "jet"].map(
+  (id) => root + id + ".js",
+);
 self.oninstall = (e) =>
   e.waitUntil(
     (async () => {

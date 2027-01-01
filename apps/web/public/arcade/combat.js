@@ -15,12 +15,12 @@ import {
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const near = (w, x, y) => Math.hypot(w.x - x, w.y - y);
 const skills = [
-  ["Twin sparks", "Extra projectiles in a fan"],
-  ["Overdrive", "Increase firing speed"],
-  ["Comet core", "Each shot hits harder"],
-  ["Pulse cell", "Faster shockwave recharge"],
-  ["Repair kit", "Gain a heart and heal two"],
-  ["Tractor field", "Pull crystals in from further away"],
+  ["Extra Shot", "Extra projectiles in a fan"],
+  ["Rapid Fire", "Increase firing speed"],
+  ["More Damage", "Each shot hits harder"],
+  ["Faster Recharge", "Faster shockwave recharge"],
+  ["Extra Health", "Gain a heart and heal two"],
+  ["Magnet", "Pull crystals in from further away"],
 ];
 export const xpNeeded = (level) =>
   4 + 2 * (level - 1) + Math.floor((level - 1) ** 2 / 24);
@@ -59,16 +59,31 @@ function spawn(w, sky) {
 }
 function make(sky) {
   const weapons = [
-    [sky ? "Vulcan" : "Firefly", "Rapid concentrated fire"],
-    [sky ? "Sunburst" : "Thorn fan", "Three shots in a wide fan"],
-    [sky ? "Seekers" : "Spirit bees", "Homing shots hunt nearby enemies"],
-    [sky ? "Nova bomb" : "Ember seed", "Blasts every enemy within 80 pixels"],
+    ["Laser", "Fires fast in a straight line"],
+    ["Spread Shot", "Fires in a wide fan"],
+    ["Homing Missiles", "Follow nearby enemies"],
+    ["Dark Energy", "Explodes and hits nearby enemies"],
     sky
-      ? ["Rail lance", "Heavy high-speed bolts"]
-      : ["Petal wheel", "Eight petals in all directions"],
+      ? ["Lightning", "Fires powerful electric bolts"]
+      : ["Shockwave", "Fires in every direction"],
   ];
+  const labels = (offer) =>
+    offer.map((choice, i) => {
+      if (typeof choice === "number") return skills[choice];
+      const { weapon, perk } = choice;
+      return [
+        (i === 2 ? "Keep " : "") + weapons[weapon][0],
+        (i === 2 ? skills[perk][1] : weapons[weapon][1]) +
+          " · +" +
+          skills[perk][0],
+      ];
+    });
+
   const current = (w) => weapons[w.weapon ?? 0][0];
   return {
+    restore(w) {
+      if (w.gate && w.offer) w.gate.options = labels(w.offer);
+    },
     title: sky ? "Skywatch 88" : "Glow Grove",
     genre: sky ? "VERTICAL SHOOTER" : "SURVIVAL",
     help: sky
@@ -365,15 +380,10 @@ function make(sky) {
           (weapon) => ({ weapon, perk: pick(pool.length ? pool : [2, 4]) }),
         );
         w.gate = {
-          title: "Level " + (w.level + 1) + " · Armoury",
+          title: "Level " + (w.level + 1) + " · Choose a weapon",
           why: "Answer to evolve. The battle is frozen.",
           remaining: a.pace === 1 ? 2 : 1,
-          options: w.offer.map(({ weapon, perk }, i) => [
-            (i === 2 ? "Keep " : "") + weapons[weapon][0],
-            (i === 2 ? skills[perk][1] : weapons[weapon][1]) +
-              " · +" +
-              skills[perk][0],
-          ]),
+          options: labels(w.offer),
         };
       }
     },
@@ -457,16 +467,31 @@ function make(sky) {
       for (const b of w.shots) {
         const color = trails[b.type ?? 0],
           tail = b.type === 4 ? 0.044 : 0.023;
-        line(
-          c,
-          color,
-          b.type === 3 ? 14 : 7,
-          b.x,
-          b.y,
-          b.x - b.vx * tail,
-          b.y - b.vy * tail,
-        );
-        if (b.type === 2) star(c, b.x, b.y, 9, color);
+        if (b.type === 4 && sky) {
+          const x = b.x,
+            y = b.y;
+          for (const [col, width] of [
+            [color, 7],
+            ["white", 2],
+          ])
+            line(c, col, width, x, y, x + 5, y + 14, x - 5, y + 20, x, y + 38);
+          continue;
+        }
+        if (b.type === 3) {
+          disk(c, "#bc6aff60", b.x, b.y, 15);
+          disk(c, "#cf94ff", b.x, b.y, 10);
+          disk(c, "#271143", b.x, b.y, 7);
+          continue;
+        }
+        line(c, color, 7, b.x, b.y, b.x - b.vx * tail, b.y - b.vy * tail);
+        if (b.type === 2) {
+          c.save();
+          c.translate(b.x, b.y);
+          c.rotate(Math.atan2(b.vy, b.vx));
+          poly(c, "#ffb251", -7, -3, -18, 0, -7, 3);
+          poly(c, "white", 9, 0, -8, -6, -5, 0, -8, 6);
+          c.restore();
+        }
         disk(c, "white", b.x, b.y, 3);
       }
       for (const b of w.hazards) {
@@ -476,7 +501,7 @@ function make(sky) {
       rect(c, "#10142dee", 0, 0, 720, 42);
       txt(c, "♥ " + w.hp + " / " + w.max, 20, 19, 21, "#ff91ab", "left");
       txt(c, "W" + w.round, 150, 20, 17);
-      txt(c, current(w), 239, 20, 17, trails[w.weapon ?? 0]);
+      txt(c, current(w), 237, 20, 15, trails[w.weapon ?? 0]);
       txt(c, "LV " + w.level, 343, 19, 18, "#fff699");
       rect(c, "#43416a", 385, 14, 125, 11, 6);
       rect(
