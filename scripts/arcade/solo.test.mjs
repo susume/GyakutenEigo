@@ -216,15 +216,15 @@ test("Grove translates old saves only once and tracks touch movement beyond one 
   w.loot = [{ x: 210, y: 140, n: 1 }];
   grove.restore(w);
   grove.restore(w);
-  assert.equal(w.x, 1080);
+  assert.equal(w.x, 3600);
   assert.equal(w.loot[0].x, w.x - 150);
   w.spawn = 100;
   for (let j = 0; j < 320; j++)
     grove.tick(w, { ...api, target: [700, 260] }, 1 / 90);
-  assert.ok(w.x > 1920);
-  assert.equal(grove.camera(w)[0], 1440);
-  w.x = 360;
-  w.y = 320;
+  assert.ok(w.x > 4500);
+  assert.equal(grove.camera(w)[0], w.x - 500);
+  w.x = 2880;
+  w.y = 1920;
   w.hp = 3;
   grove.tick(w, api, 1 / 90);
   grove.tick(w, api, 1 / 90);
@@ -309,4 +309,85 @@ test("Tower target modes cycle independently", () => {
     fort.action(w, k, api);
   assert.equal(w.guns[0].priority, 1);
   assert.equal(w.guns[1].priority, 2);
+});
+test("Skywatch spends four two-star lives, removes upgrades and preserves the encounter through a continue", () => {
+  const w = jet.start();
+  Object.assign(w, {
+    level: 8,
+    round: 4,
+    spawn: 90,
+    ranks: [5, 3, 2, 1, 1],
+    skills: [3, 3, 3, 2, 0, 1],
+    xp: 5,
+    score: 600,
+  });
+  const hit = () => {
+    w.shield = 0;
+    w.hazards = [{ x: w.x, y: w.y, vx: 0, vy: 0 }];
+    jet.tick(w, api, 1 / 90);
+  };
+  for (let i = 4; i > 0; i--) {
+    assert.equal(w.lives, i);
+    assert.equal(w.hp, 2);
+    hit();
+    assert.equal(w.hp, 1);
+    assert.equal(w.lives, i);
+    hit();
+    assert.equal(w.lives, i - 1);
+    assert.equal(w.ranks[0], i);
+    assert.equal(w.ranks[4], 1);
+    if (i > 1) assert.ok(w.shield > 0 && !w.over);
+  }
+  assert.ok(w.over);
+  assert.deepEqual(w.skills, [0, 0, 0, 2, 0, 1]);
+  jet.continueRun(w);
+  assert.equal(w.gate.remaining, 3);
+  w.gate.remaining = 2;
+  const saved = JSON.parse(JSON.stringify(w));
+  jet.restore(saved);
+  jet.reward(saved, 0);
+  assert.equal(saved.lives, 0);
+  saved.gate.remaining = 0;
+  saved.gate.earned = true;
+  jet.reward(saved, 0);
+  assert.deepEqual(
+    [saved.hp, saved.lives, saved.level, saved.round, saved.xp, saved.score],
+    [2, 4, 8, 4, 5, 600],
+  );
+});
+test("Skywatch converts legacy health and prevents wave healing", () => {
+  const w = jet.start();
+  delete w.lives;
+  w.max = 9;
+  w.hp = 6;
+  jet.restore(w);
+  assert.deepEqual([w.max, w.hp, w.lives], [2, 2, 4]);
+  w.hp = 1;
+  w.born = 12;
+  jet.tick(w, api, 1 / 90);
+  assert.equal(w.round, 2);
+  assert.equal(w.hp, 1);
+  assert.ok(w.offer.every((o) => o.perk !== 4 && o.perk !== 6));
+});
+test("Expanded Grove re-centres previous forest saves only once and supports both zooms", () => {
+  const w = grove.start();
+  Object.assign(w, {
+    forest: true,
+    x: 1080,
+    y: 800,
+    viewHeight: 1020,
+    loot: [{ x: 1110, y: 820, n: 1 }],
+  });
+  grove.restore(w);
+  grove.restore(w);
+  assert.deepEqual(
+    [w.x, w.y, w.loot[0].x, w.loot[0].y],
+    [3600, 2400, 3630, 2420],
+  );
+  assert.equal(grove.camera(w)[0], 3100);
+  grove.action(w, "KeyZ", api);
+  assert.deepEqual(grove.camera(w), [3240, 1870]);
+  w.x = 7176;
+  w.y = 4774;
+  assert.deepEqual(grove.camera(w), [6480, 3780]);
 });
