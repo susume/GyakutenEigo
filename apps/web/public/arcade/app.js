@@ -1,13 +1,12 @@
 import { mountSolo } from "./session.js";
 import { cover } from "./studio.js";
 const demo = new URLSearchParams(location.search).get("demo") === "1";
-import { mount, preview } from "./play.js";
+
 import {
   catalog,
-  names,
+  emptyGames,
   mastered,
   modeFor,
-  refill,
   resumeWorld,
   badges,
   completed,
@@ -203,12 +202,12 @@ document.querySelector("form").onsubmit = async (e) => {
       attempts: 0,
       correct: 0,
       streaks: unit.questions.map(() => 0),
-      tickets: 0,
-      games: games.map(() => null),
+
+      games: emptyGames(),
       played: 0,
     };
     const world = await storage("world:" + key);
-    if (!Array.isArray(state.games)) state.games = games.map(() => null);
+    if (!Array.isArray(state.games)) state.games = emptyGames();
     const newerWorld = resumeWorld(state, world);
 
     await cachedGames().catch(() => notice("Offline storage unavailable"));
@@ -234,7 +233,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-6";
+const cacheName = "gyakuten-arcade-7";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -275,7 +274,7 @@ async function openGame(i, control) {
     }
     await loadModule(i);
     if (!control.isConnected) return;
-    state.games[i] ??= game.start();
+    state.games[game.slot] ??= game.start();
     active = i;
     state.lastGame = game.id;
     state.played = Date.now();
@@ -287,22 +286,6 @@ async function openGame(i, control) {
   } catch {
     control.disabled = false;
     message.textContent = " Connect to download, then try again.";
-  }
-}
-function savedSummary(id, w) {
-  switch (id) {
-    case "keep":
-      return "Wave " + w.wave;
-    case "reef":
-      return w.casts + " casts";
-    case "tiles":
-      return "Best tile · " + w.best;
-    case "race":
-      return w.wins + " wins";
-    case "trail":
-      return "Stage " + (w.level + 1);
-    case "island":
-      return w.placed + " placed · " + w.crafted + " crafted";
   }
 }
 function showLibrary() {
@@ -343,51 +326,26 @@ function showLibrary() {
       " correct answers in a row. Every third correct answer in a game earns a bonus.",
   );
   const featured = add(main, "div", "", "featured");
-  const legacy = add(main, "details", "", "panel classics");
-  add(legacy, "summary", "More games · これまでのゲーム");
-  const grid = add(legacy, "div", "", "grid");
   games.forEach((g, i) => {
-    if (i >= 6) {
-      const card = button(featured, "", () => openGame(i, card), "feature");
-      const image = add(card, "canvas");
-      image.width = 720;
-      image.height = 480;
-      image.setAttribute("aria-hidden", "true");
-      cover(image.getContext("2d"), g.id);
-      add(card, "small", g.intro.toUpperCase());
-      add(card, "h2", g.title);
-      const w = state.games[i];
-      add(
-        card,
-        "span",
-        w
-          ? "Best " +
-              Math.max(w.best || 0, w.score) +
-              " · " +
-              (w.over ? "Replay" : "Resume") +
-              " →"
-          : g.art + " →",
-      );
-      return;
-    }
-    const card = button(grid, "", () => openGame(i, card), "card");
-    if (i >= 3) card.style.order = "-1";
-    const world = state.games[i];
-    if (g.draw && world) preview(card, g, world);
-    else add(card, "span", g.art, "art");
+    const card = button(featured, "", () => openGame(i, card), "feature");
+    const image = add(card, "canvas");
+    image.width = 720;
+    image.height = 480;
+    image.setAttribute("aria-hidden", "true");
+    cover(image.getContext("2d"), g.id);
+    add(card, "small", g.intro.toUpperCase());
     add(card, "h2", g.title);
-    add(card, "div", g.intro);
+    const w = state.games[g.slot];
     add(
       card,
-      "small",
-      "+" + modeFor(unit).amount[i] + " " + names[i] + " per answer",
-    );
-    if (world)
-      add(card, "div", g.score ? g.score(world) : savedSummary(g.id, world));
-    add(
-      card,
-      "small",
-      installed.has(i) ? "✓ On device · Play" : "↓ Download & play",
+      "span",
+      w
+        ? "Best " +
+            Math.max(w.best || 0, w.score) +
+            " · " +
+            (w.over ? "Replay" : "Resume") +
+            " →"
+        : g.art + " →",
     );
   });
   if (installed.size) {
@@ -424,16 +382,16 @@ function showLibrary() {
     }
   }
 }
-function render(message = "") {
+function render() {
   unmount?.();
   unmount = undefined;
-  document.body.classList.toggle("playing", active >= 6);
+  document.body.classList.toggle("playing", active !== undefined);
   main.replaceChildren();
-  if (active >= 6) {
+  if (active !== undefined) {
     const g = games[active];
     unmount = mountSolo(
       g,
-      state.games[active],
+      state.games[g.slot],
       add(main, "section"),
       unit,
       state,
@@ -472,11 +430,7 @@ function render(message = "") {
       "% " +
       (completed(unit, state) ? "✓ Complete" : "") +
       " · " +
-      (unit.pace || "balanced") +
-      " · " +
-      (state.reserve || 0) +
-      " saved answers" +
-      (state.tickets ? " · " + state.tickets + " legacy tickets" : ""),
+      (unit.pace || "balanced"),
   );
   if (unit.minCorrect)
     add(
@@ -500,135 +454,26 @@ function render(message = "") {
   bar.max = 100;
   bar.value = pct;
   bar.setAttribute("aria-label", "Mastery");
-  if (active === undefined) {
-    showLibrary();
-    if (demo) return;
-    const d = add(main, "details", "", "panel");
-    add(d, "summary", "Save your private recovery key · 復元キー");
-    add(
-      d,
-      "p",
-      "Save this key privately. Use the same alias, unit code and key to recover a synced game. On shared devices leave Remember unchecked.",
-    );
-    add(d, "code", key);
-    button(
-      d,
-      "Forget remembered sign-in",
-      async () => {
-        await storage("profile:" + alias, "");
-        await storage("recent", null);
-        notice("Forgot sign-in · keep your recovery key");
-      },
-      "quiet",
-    );
-    return;
-  }
-
-  const g = games[active],
-    world = state.games[active];
-  const panel = add(main, "section", "", "panel");
-  const row = add(panel, "nav");
-  add(row, "h2", g.title);
+  showLibrary();
+  if (demo) return;
+  const d = add(main, "details", "", "panel");
+  add(d, "summary", "Save your private recovery key · 復元キー");
+  add(
+    d,
+    "p",
+    "Save this key privately. Use the same alias, unit code and key to recover a synced game. On shared devices leave Remember unchecked.",
+  );
+  add(d, "code", key);
   button(
-    row,
-    "All games",
-    () => {
-      active = undefined;
-      render();
+    d,
+    "Forget remembered sign-in",
+    async () => {
+      await storage("profile:" + alias, "");
+      await storage("recent", null);
+      notice("Forgot sign-in · keep your recovery key");
     },
     "quiet",
   );
-  const reward = modeFor(unit).amount[active] + " " + names[active];
-  const supply = () => refill(state, unit, active);
-  const before = world.fuel;
-  const ready = supply();
-  if (ready && world.fuel !== before) {
-    state.played = Date.now();
-    change();
-  }
-  if (g.draw) {
-    const ask = () => {
-      unmount?.();
-      unmount = undefined;
-      panel.querySelectorAll("button").forEach((b) => (b.disabled = true));
-      quiz();
-    };
-    unmount = mount(g, world, panel, state, change, ask, supply, reward);
-    if (!ready) ask();
-    return;
-  }
-  add(
-    panel,
-    "p",
-    (world.fuel || 0) +
-      " " +
-      names[active] +
-      " left · +" +
-      reward +
-      " per answer" +
-      (world.lures ? " · " + world.lures + " rare lures" : ""),
-  );
-  add(panel, "small", g.score(world));
-  if (active === 0) {
-    add(
-      panel,
-      "div",
-      "🏰 " +
-        "🏹".repeat(Math.min(5, world.bows)) +
-        "　 ⚔️　" +
-        (world.wave % 5 === 0 ? "🐉" : "👾"),
-      "scene",
-    );
-    add(
-      panel,
-      "p",
-      "Archers block 1 every wave. Repair adds 5 health. Blast blocks 8 once.",
-    );
-  }
-  if (active === 1) add(panel, "div", "⛵　 🪸　 🌊", "scene sea");
-  add(panel, "p", g.view(world));
-  if (world.tiles) {
-    const board = add(panel, "div", "", "board");
-    world.tiles.forEach((n) => {
-      const el = add(board, "span", n || "·");
-      if (n)
-        el.style.background = "hsl(" + (170 + Math.log2(n) * 23) + " 55% 38%)";
-    });
-  }
-  if (message) add(panel, "p", message);
-  if (ready) {
-    const moves = add(panel, "nav");
-    g.actions.forEach((label, i) =>
-      button(moves, label, () => {
-        const previous = world.tiles?.slice();
-        const result = g.turn(world, i);
-        if (result === false) return render("Try another direction.");
-        if (previous) world.previous = previous;
-        world.fuel--;
-        state.played = Date.now();
-        change();
-        render(result);
-      }),
-    );
-    if (world.undos && world.previous)
-      button(moves, "Undo ×" + world.undos, () => {
-        world.tiles = world.previous;
-        delete world.previous;
-        world.undos--;
-        state.played = Date.now();
-        change();
-        render();
-      });
-    button(
-      main,
-      "Practise · +" + reward,
-      () => {
-        moves.remove();
-        quiz();
-      },
-      "quiet",
-    );
-  } else quiz();
 }
 function quiz() {
   main.lastElementChild?.matches("button") && main.lastElementChild.remove();
@@ -640,36 +485,19 @@ function quiz() {
   const index = pool[Math.floor(Math.random() * pool.length)];
   const q = unit.questions[index];
   const panel = add(main, "section", "", "panel");
-  if (active === undefined || games[active].draw)
-    button(
-      panel,
-      "All games",
-      () => {
-        active = undefined;
-        render();
-      },
-      "quiet",
-    );
+
+  button(
+    panel,
+    "All games",
+    () => {
+      active = undefined;
+      render();
+    },
+    "quiet",
+  );
   panel.classList.add("question");
-  add(
-    panel,
-    "small",
-    active === undefined
-      ? "Practice · Save an answer for any game"
-      : games[active].title +
-          " · +" +
-          modeFor(unit).amount[active] +
-          " " +
-          names[active],
-  );
-  add(
-    panel,
-    "p",
-    "In a row · " +
-      (state.run || 0) +
-      "　 Next bonus in " +
-      (3 - ((state.run || 0) % 3)),
-  );
+  add(panel, "small", "English practice");
+  add(panel, "p", "In a row · " + (state.run || 0));
   add(panel, "h2", q.prompt);
   const choices = add(panel, "div", "", "grid choices");
   const order = q.choices.map((_, i) => i);
@@ -685,14 +513,9 @@ function quiz() {
       choices.replaceChildren();
       last = index;
       const ok = i === q.answer;
-      const earned = recordAnswer(state, index, ok, unit, active);
-      if (ok && active !== undefined) state.played = Date.now();
+      recordAnswer(state, index, ok, unit);
       change();
-      add(
-        panel,
-        "h2",
-        ok ? "Correct! " + earned : "Answer · " + q.choices[q.answer],
-      );
+      add(panel, "h2", ok ? "Correct!" : "Answer · " + q.choices[q.answer]);
       if (q.explanation) add(panel, "p", q.explanation);
       button(panel, "Continue →", () => {
         render();
@@ -755,8 +578,8 @@ async function practiceSession() {
     attempts: 0,
     correct: 0,
     streaks: unit.questions.map(() => 0),
-    tickets: 0,
-    games: games.map(() => null),
+
+    games: emptyGames(),
     played: 0,
   };
   await cachedGames().catch(() => {});

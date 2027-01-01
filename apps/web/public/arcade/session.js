@@ -246,7 +246,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         if (!list.isConnected) return;
         lastQ = index;
         const ok = i === q.answer;
-        recordAnswer(state, index, ok, unit, null);
+        recordAnswer(state, index, ok, unit);
         if (ok) {
           gate.remaining = (gate.remaining || 1) - 1;
           if (state.run % 3 === 0) gate.bonus = pace;
