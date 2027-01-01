@@ -113,6 +113,7 @@ function duel(w, rows, a) {
     else a.sound(480, 0.16, 990);
     if (!w.hp) w.defeat = true;
   }
+  if (power || hit) a.cue?.("punch");
   if (power || hit || blocked)
     w.effect = { power, rows, hit, blocked, special, time: 0 };
 }

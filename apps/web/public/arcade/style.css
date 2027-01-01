@@ -519,3 +519,20 @@ details code {
     display: none;
   }
 }
+
+.solo nav button[aria-pressed="true"] {
+  color: #85ffe2;
+}
+.solo nav button[aria-pressed="false"] {
+  color: #dae1f5;
+  background: #262e49;
+}
+@media (max-width: 520px), (max-height: 520px) and (orientation: landscape) {
+  .solo nav strong {
+    display: none;
+  }
+  .solo nav button {
+    white-space: nowrap;
+    padding-inline: 5px;
+  }
+}

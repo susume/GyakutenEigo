@@ -138,6 +138,7 @@ export const bistro = {
     w.combo++;
     w.clock = 5;
     w.served++;
+    a.cue?.("bell");
     let tip =
       Math.floor((client.wait / client.max) * 6) +
       Math.min(12, w.combo) +

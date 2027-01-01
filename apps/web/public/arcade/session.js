@@ -1,3 +1,4 @@
+import { mixer } from "./audio.js";
 import { txt, disk, rect, star } from "./studio.js";
 import { recordAnswer } from "./library.js";
 
@@ -29,9 +30,9 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   const ctrl = new AbortController(),
     held = new Set(),
     fx = [];
-  let audio,
-    muted = false,
-    last = 0,
+  const audio = mixer(game.id),
+    { sound, cue } = audio;
+  let last = 0,
     frame,
     age = 0,
     paused = true,
@@ -39,9 +40,6 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     lastQ = -1,
     since = 0,
     shake = 0;
-  try {
-    muted = localStorage.getItem("solo-muted") === "1";
-  } catch {}
   const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function listen(el, event, fn) {
@@ -59,32 +57,12 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     n.onclick = fn;
     return n;
   }
-  function sound(freq = 530, length = 0.08, end = 820) {
-    if (!audio || muted || audio.state !== "running") return;
-    const now = audio.currentTime,
-      o = audio.createOscillator(),
-      v = audio.createGain();
-    o.type = "triangle";
-    o.frequency.value = freq;
-    o.frequency.exponentialRampToValueAtTime(end, now + length);
-    v.gain.setValueAtTime(0.095, now);
-    v.gain.exponentialRampToValueAtTime(0.0001, now + length);
-    o.connect(v).connect(audio.destination);
-    o.start();
-    o.stop(now + length);
-  }
-  function enableSound() {
-    if (!muted && window.AudioContext) {
-      audio ??= new AudioContext();
-      audio.resume().catch(() => {});
-    }
-  }
   function persist() {
     state.played = Date.now();
     w.best = Math.max(w.best || 0, w.score);
     save();
   }
-  function burst(x, y, color, text = "", n = 8) {
+  function burst(x, y, color, text = "", n = 8, radius = 0) {
     for (let i = 0; i < (motion ? n : 0); i++)
       fx.push({
         x,
@@ -94,6 +72,8 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         dy: Math.random() * 210 - 155,
         life: 0.46,
       });
+    if (radius && motion)
+      fx.push({ x, y, color, radius, dx: 0, dy: 0, life: 0.26 });
     if (text) fx.push({ x, y, color, text, dx: 0, dy: -48, life: 0.86 });
     if (fx.length > 125) fx.splice(0, fx.length - 125);
   }
@@ -101,6 +81,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     held,
 
     sound,
+    cue,
     burst,
     get target() {
       return target;
@@ -114,20 +95,25 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   const nav = make(root, "nav");
   btn(nav, "‹ Arcade", exit, "quiet");
   make(nav, "strong", game.title);
-  const mute = btn(
-    nav,
-    muted ? "Sound off" : "Sound on",
-    () => {
-      muted = !muted;
-      try {
-        localStorage.setItem("solo-muted", muted ? "1" : "0");
-      } catch {}
-      mute.textContent = muted ? "Sound off" : "Sound on";
-      enableSound();
-      sound();
-    },
-    "quiet",
-  );
+  for (const [key, label] of [
+    ["music", "Music"],
+    ["sfx", "SFX"],
+  ]) {
+    const toggle = btn(
+      nav,
+      "",
+      () => {
+        audio.toggle(key);
+        update();
+      },
+      "quiet",
+    );
+    function update() {
+      toggle.textContent = label + (audio.enabled(key) ? " on" : " off");
+      toggle.setAttribute("aria-pressed", String(audio.enabled(key)));
+    }
+    update();
+  }
   const pauseButton = btn(
     nav,
     "Pause",
@@ -196,7 +182,14 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         continue;
       }
       c.globalAlpha = Math.min(1, p.life * 4);
-      if (p.text) {
+      if (p.radius) {
+        const progress = 1 - p.life / 0.26;
+        c.beginPath();
+        c.arc(p.x, p.y, p.radius * Math.sqrt(progress), 0, Math.PI * 2);
+        c.strokeStyle = p.color;
+        c.lineWidth = 2 + p.life * 16;
+        c.stroke();
+      } else if (p.text) {
         txt(c, p.text, p.x + 1, p.y + 2, 20, "#171430");
         txt(c, p.text, p.x, p.y, 20, p.color);
       } else disk(c, p.color, p.x, p.y, 3 + p.life * 4);
@@ -217,6 +210,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     });
   }
   function stop() {
+    audio.pause();
     paused = true;
     cancelAnimationFrame(frame);
     held.clear();
@@ -238,8 +232,9 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   let mapOpen = false;
   function resume() {
     mapOpen = false;
-    enableSound();
+
     if (w.over || w.gate) return interrupt();
+    audio.play();
     paused = false;
     pad.inert = false;
     pauseButton.disabled = false;
@@ -273,6 +268,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         const b = btn(menu, name, () => {
           if (w.gate !== gate || !gate.options) return;
           game.chooseWeapon(w, i);
+          cue("upgrade");
           delete gate.options;
           delete w.offer;
           persist();
@@ -451,7 +447,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   return () => {
     cancelAnimationFrame(frame);
     ctrl.abort();
-    audio?.close();
+    audio.close();
     persist();
   };
 }

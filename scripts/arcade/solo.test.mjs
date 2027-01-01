@@ -603,3 +603,69 @@ test("Prism saves a paused special through a timed quiz without free guard", () 
   assert.deepEqual(saved.next, w.next);
   assert.equal(saved.guard, 0);
 });
+
+for (const game of [jet, grove]) {
+  test(
+    game.title +
+      " scales volleys at ranks 3 and 5 without multiplying side damage",
+    () => {
+      for (const [stars, step] of [
+        [1, 0],
+        [2, 1],
+        [3, 2],
+        [4, 2],
+        [5, 3],
+        [20, 3],
+      ]) {
+        for (let weapon = 0; weapon < 5; weapon++) {
+          const w = game.start();
+          w.weapon = weapon;
+          w.ranks[weapon] = stars;
+          w.spawn = 100;
+          w.fire = 0;
+          w.enemies = [
+            { kind: 0, x: w.x, y: w.y - 180, hp: 30, max: 30, fire: 99 },
+          ];
+          const cues = [];
+          game.tick(w, { ...api, cue: (...cue) => cues.push(cue) }, 1 / 90);
+          const ring = weapon === 4 && game === grove;
+          const count = ring ? 8 : weapon === 1 ? 3 : 1;
+          const extra =
+            ring || weapon === 1 || weapon === 2
+              ? 2 * Math.max(0, step - 1)
+              : 0;
+          assert.equal(w.shots.length, count + extra);
+          assert.ok(w.shots.every((b) => b.step === step));
+          assert.ok(
+            w.shots.reduce((sum, b) => sum + (b.share ?? 1), 0) <=
+              count + 1.001,
+          );
+          assert.deepEqual(cues[0], ["fire", weapon, step]);
+        }
+      }
+    },
+  );
+  test(
+    game.title + " displays the next weapon milestone without a quiz bonus",
+    () => {
+      const w = game.start();
+      w.ranks[0] = 2;
+      w.xp = 4;
+      game.tick(w, api, 1 / 90);
+      assert.match(w.gate.options[2][1], /Wide beam/);
+      game.chooseWeapon(w, 2);
+      assert.match(w.upgrade, /Wide beam/);
+      assert.equal(w.ranks[0], 3);
+    },
+  );
+}
+test("Skywatch losing a plane downgrades the next missile volley", () => {
+  const w = jet.start();
+  Object.assign(w, { weapon: 2, hp: 0, spawn: 100 });
+  w.ranks[2] = 5;
+  jet.tick(w, api, 1 / 90);
+  assert.equal(w.ranks[2], 4);
+  w.fire = 0;
+  jet.tick(w, api, 1 / 90);
+  assert.equal(w.shots.length, 3);
+});

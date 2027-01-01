@@ -218,7 +218,7 @@ export const fort = {
         benefits[kind].toLowerCase() +
         " and damage";
       a.burst(x, y, ink[kind]);
-      a.sound(280, 0.14, 970);
+      a.cue?.("build");
       return;
     }
     if (k === "KeyX" && w.build != null) {
@@ -277,7 +277,7 @@ export const fort = {
         " · Tap open grass";
       return;
     }
-    a.sound(280, 0.14, 970);
+    a.cue?.("upgrade");
     a.burst(...position(t, w.pick), "#fff287");
   },
   tick(w, a, d) {
