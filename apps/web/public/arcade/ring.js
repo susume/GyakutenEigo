@@ -228,16 +228,7 @@ export function arena(c, w, t, incoming) {
   if (ko) message = "K.O.!";
   else if (w.defeat || !w.hp) message = "K.O.!";
   else if (e?.power && age < delay + 0.28)
-    message =
-      (e.rows
-        ? e.rows > 1
-          ? "MULTI"
-          : "PUNCH"
-        : e.chain > 1
-          ? "COMBO"
-          : "JAB") +
-      " −" +
-      e.power;
+    message = (e.rows > 1 ? "MULTI" : "PUNCH") + " −" + e.power;
   else if (e?.hit) message = "HIT −" + e.hit;
   else if (e?.blocked) message = "BLOCK!";
   else if (e?.power) message = "−" + e.power + " HP";
@@ -280,20 +271,38 @@ export function fightCover(c) {
   skyline(c, 1, 1);
   fighter(c, 89, 236, 1, 0, 0, 0.62, 0, 0, 0);
   fighter(c, 311, 236, -1, 1, 0, 0.62, 0, 0, 0);
-  for (let j = 0; j < 7; j++) {
-    const x = 65 + j * 45,
-      y = 35 + Math.abs(3 - j) * 7;
-    rect(
-      c,
-      ["#58f3d0", "#ff7892", "#ffcd52"][j % 3],
-      x - 18,
-      y - 18,
-      36,
-      36,
-      8,
-    );
-    star(c, x, y, 13, "#ffffff");
-  }
+  const tiles = [
+    [
+      "#58f3d0",
+      [
+        [0, 1],
+        [1, 1],
+        [2, 1],
+        [3, 1],
+      ],
+    ],
+    [
+      "#ada0ff",
+      [
+        [6, 1],
+        [7, 0],
+        [7, 1],
+        [8, 1],
+      ],
+    ],
+    [
+      "#ffcd52",
+      [
+        [12, 0],
+        [13, 0],
+        [12, 1],
+        [13, 1],
+      ],
+    ],
+  ];
+  for (const [color, shape] of tiles)
+    for (const [x, y] of shape)
+      rect(c, color, 25 + x * 25, 20 + y * 25, 23, 23, 4);
   txt(c, "VS", 200, 114, 42, ink);
   txt(c, "VS", 198, 110, 42, "#ffef95");
   c.restore();
