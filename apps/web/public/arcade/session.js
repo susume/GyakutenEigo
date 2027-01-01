@@ -2,7 +2,17 @@ import { mixer } from "./audio.js";
 import { txt, disk, rect, star } from "./studio.js";
 import { recordAnswer } from "./library.js";
 
+// Practice sets can grow between releases. Missing scores otherwise make
+// Math.min return NaN, leaving the level-up dialog with no valid question.
+export function alignStreaks(unit, state) {
+  const previous = state.streaks;
+  state.streaks = unit.questions.map((_, i) => {
+    const n = previous?.[i];
+    return Number.isInteger(n) && n >= 0 ? n : 0;
+  });
+}
 export function chooseQuestion(unit, state, last) {
+  alignStreaks(unit, state);
   const pool = unit.questions
     .map((_, i) => i)
     .filter((i) => i !== last || unit.questions.length === 1);
@@ -253,27 +263,27 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   function finishQuestion() {
     w.gate = null;
     persist();
+    refresh();
     resume();
   }
   function question() {
     const gate = w.gate;
-    if (gate.options) {
+    if (gate.earned && gate.options) {
       dialog(
-        "LEVEL UP",
+        "CORRECT  ✓",
         gate.title,
-        "Choose your weapon, then answer one question to continue.",
+        [gate.explanation, "Choose a weapon to resume."]
+          .filter(Boolean)
+          .join(" "),
       );
       const menu = make(overlay, "div", "", "solo-options");
       gate.options.forEach(([name, detail], i) => {
         const b = btn(menu, name, () => {
           if (w.gate !== gate || !gate.options) return;
           game.chooseWeapon(w, i);
-          cue("upgrade");
-          delete gate.options;
           delete w.offer;
-          persist();
-          refresh();
-          question();
+          finishQuestion();
+          cue("upgrade");
         });
         make(b, "span", detail);
       });
@@ -282,7 +292,13 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     if (gate.earned) return finishQuestion();
     const { index, order } = chooseQuestion(unit, state, lastQ);
     const q = unit.questions[index];
-    dialog(gate.title, q.prompt, "Answer correctly to continue.");
+    dialog(
+      gate.title,
+      q.prompt,
+      gate.options
+        ? "Answer correctly, then choose a weapon."
+        : "Answer correctly to continue.",
+    );
     const list = make(overlay, "div", "", "solo-answers");
     for (const i of order)
       btn(list, q.choices[i], () => {
@@ -292,10 +308,12 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         recordAnswer(state, index, ok, unit);
         if (ok) {
           gate.earned = true;
+          if (gate.options && q.explanation) gate.explanation = q.explanation;
           sound(560, 0.16, 1400);
         } else sound(340, 0.14, 150);
         persist();
         refresh();
+        if (ok && gate.options) return question();
 
         dialog(
           ok ? "CORRECT  ✓" : "REVIEW · もう一度",
