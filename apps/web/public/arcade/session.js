@@ -1,5 +1,5 @@
 import { txt, disk, rect, star } from "./studio.js";
-import { modeFor, recordAnswer } from "./library.js";
+import { recordAnswer } from "./library.js";
 
 export function chooseQuestion(unit, state, last) {
   const pool = unit.questions
@@ -14,6 +14,15 @@ export function chooseQuestion(unit, state, last) {
     [order[j], order[k]] = [order[k], order[j]];
   }
   return { index, order };
+}
+// Use visible play time, independent of capped physics steps and frame rate.
+export function advanceQuizClock(game, w, seconds) {
+  if (game.levelQuiz || w.over || w.gate) return;
+  w.quizSeconds = (w.quizSeconds ?? 0) + seconds;
+  if (w.quizSeconds + 1e-8 >= 45) {
+    w.quizSeconds = 0;
+    w.gate = { timed: true, title: "English break" };
+  }
 }
 export function mountSolo(game, w, root, unit, state, save, exit) {
   game.restore?.(w);
@@ -34,7 +43,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     muted = localStorage.getItem("solo-muted") === "1";
   } catch {}
   const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const pace = modeFor(unit).bonus;
+
   function listen(el, event, fn) {
     el.addEventListener(event, fn, { signal: ctrl.signal });
   }
@@ -90,7 +99,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   }
   const api = {
     held,
-    pace,
+
     sound,
     burst,
     get target() {
@@ -246,40 +255,38 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     btn(overlay, "Resume", resume);
     btn(overlay, "Save & leave", exit, "quiet");
   }
-  function options() {
-    const gate = w.gate;
-    dialog(
-      gate.revive
-        ? "3 / 3 CORRECT"
-        : gate.bonus
-          ? "STREAK BONUS  ✦"
-          : "CORRECT  ✓",
-      gate.title,
-      gate.note,
-    );
-    const menu = make(overlay, "div", "", "solo-options");
-    gate.options.forEach(([name, detail], i) => {
-      const b = btn(menu, name, () => {
-        if (w.gate !== gate) return;
-        game.reward(w, i, gate.bonus, pace);
-        w.gate = null;
-        persist();
-        refresh();
-        resume();
-      });
-      make(b, "span", detail);
-    });
+  function finishQuestion() {
+    w.gate = null;
+    persist();
+    resume();
   }
   function question() {
     const gate = w.gate;
-    if (gate.earned) return options();
+    if (gate.options) {
+      dialog(
+        "LEVEL UP",
+        gate.title,
+        "Choose your weapon, then answer one question to continue.",
+      );
+      const menu = make(overlay, "div", "", "solo-options");
+      gate.options.forEach(([name, detail], i) => {
+        const b = btn(menu, name, () => {
+          if (w.gate !== gate || !gate.options) return;
+          game.chooseWeapon(w, i);
+          delete gate.options;
+          delete w.offer;
+          persist();
+          refresh();
+          question();
+        });
+        make(b, "span", detail);
+      });
+      return;
+    }
+    if (gate.earned) return finishQuestion();
     const { index, order } = chooseQuestion(unit, state, lastQ);
     const q = unit.questions[index];
-    dialog(
-      gate.title + "   /   " + (gate.remaining || 1) + " left",
-      q.prompt,
-      gate.why,
-    );
+    dialog(gate.title, q.prompt, "Answer correctly to continue.");
     const list = make(overlay, "div", "", "solo-answers");
     for (const i of order)
       btn(list, q.choices[i], () => {
@@ -288,21 +295,23 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         const ok = i === q.answer;
         recordAnswer(state, index, ok, unit);
         if (ok) {
-          gate.remaining = (gate.remaining || 1) - 1;
-          if (state.run % 3 === 0) gate.bonus = pace;
-          if (!gate.remaining) gate.earned = true;
+          gate.earned = true;
           sound(560, 0.16, 1400);
         } else sound(340, 0.14, 150);
         persist();
         refresh();
-        if (ok && gate.earned && !q.explanation) return options();
+
         dialog(
           ok ? "CORRECT  ✓" : "REVIEW · もう一度",
           q.choices[q.answer],
           q.explanation ||
             (!ok ? "Try the next question. Your game is paused." : ""),
         );
-        btn(overlay, ok ? "Continue" : "Try again", question);
+        btn(
+          overlay,
+          ok ? "Continue" : "Try again",
+          ok ? finishQuestion : question,
+        );
       });
   }
   function interrupt() {
@@ -313,16 +322,11 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         w.over,
         game.status(w),
       );
-      if (game.continueRun)
-        btn(overlay, "Continue · 3 correct answers", () => {
-          game.continueRun(w);
-          persist();
-          question();
-        });
       btn(overlay, "Play again", () => {
-        const best = w.best;
+        const best = w.best,
+          quizSeconds = w.quizSeconds ?? 0;
         for (const k of Object.keys(w)) delete w[k];
-        Object.assign(w, game.start(), { best, started: true });
+        Object.assign(w, game.start(), { best, quizSeconds, started: true });
         fx.length = 0;
         persist();
         resume();
@@ -411,7 +415,8 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   });
   function loop(now) {
     if (paused) return;
-    const dt = Math.min(0.06, Math.max(0, (now - last) / 1000));
+    const elapsed = Math.max(0, (now - last) / 1000),
+      dt = Math.min(0.06, elapsed);
     last = now;
     age += dt;
     since += dt;
@@ -421,6 +426,8 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       if (lives !== w.lives) persist();
       if (w.gate || w.over) return interrupt();
     }
+    advanceQuizClock(game, w, elapsed);
+    if (w.gate) return interrupt();
     draw(dt);
     if (since >= 2) {
       persist();

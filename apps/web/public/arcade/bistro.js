@@ -38,21 +38,28 @@ function seat(w) {
 function restock(w) {
   w.stock = names.map((_, i) => (i < w.menu ? 4 + w.pantry : 0));
 }
+function nextDay(w) {
+  w.menu = Math.min(4, w.menu + 1);
+  w.day++;
+  w.goal = Math.min(12, w.goal + 1);
+  restock(w);
+  seat(w);
+}
 function refill(w) {
-  if (w.gate || w.over) return;
-  w.gate = {
-    title: "Pantry delivery",
-    why: "Answer to restock the counter.",
-    options: [
-      ["Market basket", "+3 of every food"],
-      ["Chef’s special", "Stock every order and get 5 coins"],
-    ],
-  };
+  restock(w);
+  w.hint = "Pantry restocked";
 }
 export const bistro = {
   title: "Pudding Street",
   genre: "CAFÉ MANAGEMENT",
-  help: "Tap a guest, then serve their food in order. Serve again within five seconds to build a combo. Gold orders pay double. Restock with English and improve your shop after each day. Keep at least one heart.",
+  help: "Tap a guest, then serve their food in order. Serve again within five seconds to build a combo. Gold orders pay double. Tap Restock for supplies. New recipes unlock as you finish days. Keep at least one heart.",
+  restore(w) {
+    if (w.gate && !w.gate.timed) {
+      if (w.served === w.goal) nextDay(w);
+      else refill(w);
+      w.gate = null;
+    }
+  },
   start() {
     const w = {
       score: 0,
@@ -155,43 +162,8 @@ export const bistro = {
         w.over = "Ten days of five-star service!";
         return;
       }
-      w.gate = {
-        title: "Day " + w.day + " complete",
-        why: "Answer to unlock a café improvement.",
-        remaining: a.pace === 1 ? 2 : 1,
-        options: [
-          [
-            w.menu < 4 ? "New recipe" : "Chef training",
-            w.menu < 4
-              ? "Unlock " + names[w.menu] + " and earn bigger tips"
-              : "More coins per guest",
-          ],
-          ["Cosy seats", "Guests wait 3s longer"],
-          ["Extra shelves", "+2 of each food every morning"],
-        ],
-      };
+      nextDay(w);
     } else if (w.clients.every((g) => !w.stock[g.order[0]])) refill(w);
-  },
-  reward(w, i, b = 0) {
-    if (w.served === w.goal) {
-      if (i === 0) {
-        w.menu = Math.min(4, w.menu + 1);
-        w.tips++;
-      } else if (i === 1) w.patience++;
-      else w.pantry += 2;
-      w.day++;
-      w.goal = Math.min(12, w.goal + 1);
-      w.hearts = Math.min(5, w.hearts + 1);
-      restock(w);
-      seat(w);
-    } else if (i === 0)
-      w.stock = w.stock.map((n, j) => (j < w.menu ? n + 3 : n));
-    else {
-      for (const g of w.clients) for (const n of g.order) w.stock[n]++;
-      w.coins += 5;
-    }
-    w.coins += b * 5;
-    for (const g of w.clients) g.wait = Math.min(g.max, g.wait + 4);
   },
   tick(w, a, d) {
     w.clock = Math.max(0, (w.clock || 0) - d);

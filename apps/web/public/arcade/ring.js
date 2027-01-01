@@ -221,14 +221,7 @@ export function arena(c, w, t, incoming, notice) {
   txt(c, "VS", 200, 23, 20, "#ffdc57");
   txt(c, "#" + w.level, 200, 41, 12);
   rect(c, "#121527df", 8, 60, 119, 26, 9);
-  txt(
-    c,
-    w.boost ? "2×   DEF " + w.guard : "GUARD " + w.guard,
-    68,
-    73,
-    14,
-    "#8fffea",
-  );
+  txt(c, "GUARD " + w.guard, 68, 73, 14, "#8fffea");
   if (notice) {
     const blocked = notice.includes("BLOCK") || notice.includes("CANCEL");
     rect(

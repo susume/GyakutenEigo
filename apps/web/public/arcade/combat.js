@@ -86,17 +86,6 @@ function strike(w, sky, b, e) {
       if (other !== e && r < 75) other.hp -= damage * (1 - r / 110);
     }
 }
-const skills = [
-  ["Extra Shot", "Extra projectiles in a fan"],
-  ["Rapid Fire", "Increase firing speed"],
-  ["More Damage", "Each shot hits harder"],
-  ["Faster Recharge", "Faster shockwave recharge"],
-  ["Extra Health", "Gain a heart and heal two"],
-  ["Magnet", "Pull crystals in from further away"],
-  ["Heal", "Restore two hearts"],
-  ["Pulse", "Instantly recharge Pulse"],
-  ["Score", "Gain 500 points"],
-];
 export const xpNeeded = (level) =>
   4 + 2 * (level - 1) + Math.floor((level - 1) ** 2 / 24);
 const trails = ["#6affde", "#ffbe57", "#b599ff", "#ff709d", "#99ff6a"];
@@ -158,43 +147,32 @@ function make(sky) {
       ? ["Lightning", "Fires powerful electric bolts"]
       : ["Shockwave", "Fires in every direction"],
   ];
-  const labels = (offer, w) =>
-    offer.map((choice, i) => {
-      if (typeof choice === "number") return skills[choice];
-      const { weapon, perk } = choice;
-      return [
-        (i === 2 ? "Keep " : "") + weapons[weapon][0],
-        (i === 2
-          ? "★" +
-            rank(w, weapon) +
-            " → ★" +
-            (rank(w, weapon) + 1) +
-            " · " +
-            skills[perk][1]
-          : weapons[weapon][1]) +
-          " · +" +
-          skills[perk][0],
-      ];
-    });
-
+  function draft(w) {
+    const pool = [0, 1, 2, 3, 4].filter((id) => id !== (w.weapon ?? 0));
+    return [pick(pool), pick(pool), w.weapon ?? 0].map((weapon) => ({
+      weapon,
+    }));
+  }
+  function levelGate(w) {
+    return {
+      levelQuiz: true,
+      title: "Level " + w.level,
+      options: w.offer.map(({ weapon }, i) =>
+        i === 2
+          ? [
+              "Keep " + weapons[weapon][0],
+              "★" + rank(w, weapon) + " → ★" + (rank(w, weapon) + 1),
+            ]
+          : weapons[weapon],
+      ),
+    };
+  }
   const current = (w) => weapons[w.weapon ?? 0][0];
   return {
     camera: sky ? null : camera,
     zoom: sky ? null : zoom,
     map: sky ? null : atlas,
-    continueRun: sky
-      ? (w) => {
-          if (!w.over || w.lives !== 0) return;
-          delete w.over;
-          w.gate = {
-            revive: true,
-            title: "Continue · Level " + w.level + " · Wave " + w.round,
-            remaining: 3,
-            why: "Get 3 correct to recover all four lives. Mistakes don’t reset your progress.",
-            options: [["Resume flight", "4 lives · 2 stars each"]],
-          };
-        }
-      : null,
+    levelQuiz: true,
     restore(w) {
       if (!sky) enter(w);
       w.ranks ??= [1, 1, 1, 1, 1];
@@ -202,24 +180,25 @@ function make(sky) {
         w.lives = w.over ? 0 : 4;
         w.max = 2;
         w.hp = w.over ? 0 : Math.min(2, w.hp);
-        if (w.gate && w.offer)
-          w.offer = w.offer.map((o) =>
-            typeof o === "number"
-              ? o === 4
-                ? 7
-                : o
-              : o.perk === 4
-                ? { ...o, perk: 7 }
-                : o,
-          );
       }
-      if (w.gate && !w.gate.revive && w.offer)
-        w.gate.options = labels(w.offer, w);
+      if (w.gate?.revive) {
+        w.gate = null;
+        w.over = "Out of lives";
+      } else if (w.gate && !w.gate.levelQuiz) {
+        // Older saves advanced the level after the quiz and weapon selection.
+        w.level++;
+        w.offer =
+          w.offer?.length === 3 &&
+          w.offer.every((o) => Number.isInteger(o.weapon))
+            ? w.offer.map(({ weapon }) => ({ weapon }))
+            : draft(w);
+        w.gate = { ...levelGate(w), earned: !!w.gate.earned };
+      }
     },
     title: sky ? "Skywatch 88" : "Glow Grove",
     genre: sky ? "VERTICAL SHOOTER" : "SURVIVAL",
     help: sky
-      ? "Drag or use arrows to fly. Pulse clears bullets. Four lives, two hits each. Lose a life and weapons drop one rank. Out of lives? Get three answers right to continue."
+      ? "Drag or use arrows to fly. Pulse clears bullets. Four lives, two hits each. Lose a life and weapons drop one rank."
       : "Hold or drag to travel. Use Map to find green springs and Zoom to see farther. Collect stars, fire Pulse and defeat each boss.",
     buttons: [
       ...(sky
@@ -294,41 +273,14 @@ function make(sky) {
           }
         }
     },
-    reward(w, i, b = 0) {
-      if (sky && w.gate?.revive) {
-        if (!w.gate.earned || w.gate.remaining !== 0) return;
-        w.lives = 4;
-        respawn(w);
-        w.flash = 1.6;
-        w.upgrade = "Back in flight · 4 lives";
-        return;
-      }
-      // Numeric offers are also used by saves from before the weapon draft.
-      const choice = w.offer[i];
-      if (typeof choice === "object") {
-        w.ranks ??= [1, 1, 1, 1, 1];
-        const keep = choice.weapon === (w.weapon ?? 0);
-        if (keep) w.ranks[choice.weapon]++;
-        w.weapon = choice.weapon;
-        w.flash = 1.65;
-        w.upgrade =
-          (keep ? "★ " + current(w) + " " + rank(w) : current(w)) +
-          "  ·  +" +
-          skills[choice.perk][0];
-        w.fire = 0;
-      }
-      const skill = typeof choice === "object" ? choice.perk : choice;
-      if (skill < 6) w.skills[skill]++;
-      if (skill === 6 && !sky) w.hp = Math.min(w.max, w.hp + 2);
-      if (skill === 7) w.cool = 0;
-      if (skill === 8) w.score += 500;
-      if (skill === 4 && !sky) {
-        if (w.max < 10) w.max++;
-        w.hp = Math.min(w.max, w.hp + 2);
-      }
-      w.shield = 1.1 + b * 0.25;
-      w.level++;
-      w.score += b * 100;
+    chooseWeapon(w, i) {
+      const { weapon } = w.offer[i];
+      const keep = weapon === (w.weapon ?? 0);
+      if (keep) w.ranks[weapon]++;
+      w.weapon = weapon;
+      w.flash = 1.65;
+      w.upgrade = keep ? "★ " + current(w) + " " + rank(w) : current(w);
+      w.fire = 0;
     },
     tick(w, a, d) {
       const s = w.skills,
@@ -594,25 +546,9 @@ function make(sky) {
       const need = xpNeeded(w.level);
       if (w.xp >= need) {
         w.xp -= need;
-        const pool = [0, 1, 2, 3, 4, 5].filter(
-          (i) => (!sky || i !== 4) && s[i] < [3, 4, 5, 4, 4, 4][i],
-        );
-        const alternatives = [0, 1, 2, 3, 4].filter(
-          (id) => id !== (w.weapon ?? 0),
-        );
-        // All choices grant a perk so a weapon swap never costs a level.
-        w.offer = [pick(alternatives), pick(alternatives), w.weapon ?? 0].map(
-          (weapon) => ({
-            weapon,
-            perk: pick(pool.length ? pool : sky ? [7, 8] : [6, 7, 8]),
-          }),
-        );
-        w.gate = {
-          title: "Level " + (w.level + 1) + " · Choose a weapon",
-          why: "Answer to evolve. The battle is frozen.",
-          remaining: a.pace === 1 ? 2 : 1,
-          options: labels(w.offer, w),
-        };
+        w.level++;
+        w.offer = draft(w);
+        w.gate = levelGate(w);
       }
     },
     paint(c, w, t) {

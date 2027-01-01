@@ -40,7 +40,7 @@ function canRaise(w) {
   return !w.board.slice(0, 5 * W).some(Boolean);
 }
 function specialNotice(w) {
-  if (w.ko || w.defeat || w.gate?.won) return "";
+  if (w.ko || w.defeat) return "";
   const [name] = specials[w.rival];
   if (w.specialLeft)
     return (
@@ -78,7 +78,7 @@ function init(w) {
   w.wins = 0;
   w.rows = 0;
   w.level = 1;
-  w.untilQuiz = 0;
+
   opponent(w);
 }
 function attackPower(w) {
@@ -87,11 +87,7 @@ function attackPower(w) {
 function duel(w, rows, a) {
   const heavy = attackPower(w);
   // Resolve the player's move first. Winning a round cancels any counter.
-  let power = rows * 24 + Math.max(0, rows - 1) * 12;
-  if (power && w.boost) {
-    power *= 2;
-    w.boost = false;
-  }
+  const power = rows * 24 + Math.max(0, rows - 1) * 12;
   w.guard = Math.min(36, w.guard + rows * 10);
   w.enemy = Math.max(0, w.enemy - power);
   w.rows += rows;
@@ -120,38 +116,15 @@ function duel(w, rows, a) {
   if (power || hit || blocked)
     w.effect = { power, rows, hit, blocked, special, time: 0 };
 }
-function ask(w, won) {
-  w.untilQuiz = 0;
-  w.gate = won
-    ? {
-        fight: true,
-        won,
-        title: "K.O.!  " + w.rival + " defeated",
-        why:
-          "Answer to face " +
-          rivals[w.wins % rivals.length] +
-          ". Pick a bonus for the next fight.",
-        options: [
-          ["Recover", "Restore 35 extra HP"],
-          ["Power punch", "Double your next hit"],
-          ["Shield", "Start with 30 guard"],
-        ],
-      }
-    : {
-        fight: true,
-        title: "Corner break",
-        why: "Answer to choose a fight bonus. Your opponent is paused.",
-        options: [
-          ["Slow fall", "Slow the next 6 pieces"],
-          ["First aid", "Restore 20 HP"],
-          [
-            "Guard",
-            w.specialLeft ? "End special + 18 guard" : "Block 18 damage",
-          ],
-        ],
-      };
+function nextFight(w) {
+  w.level++;
+  opponent(w);
+  w.hp = Math.min(100, w.hp + 15);
+  w.guard = 0;
+  w.board.fill(0);
+  w.swapped = false;
+  push(w);
 }
-
 // Each shape has a stable visual ID. Only occupancy matters for row clears.
 const shapes = [
   [
@@ -273,22 +246,18 @@ function land(w, a) {
         5,
       );
   }
-  w.untilQuiz++;
+
   w.pieces++;
   w.swapped = false;
   if (rows) {
     a.sound(450, 0.22, 1350);
     if (rows > 1) a.burst(bx + size * 5, by + 170, "#fff69d", rows + " ROWS");
   } else a.sound(130, 0.08, 85);
-  if (w.slow) w.slow--;
+
   if (w.specialLeft) w.specialLeft--;
   duel(w, rows, a);
   if (w.ko || w.defeat) return;
   push(w);
-  if (!w.over && w.untilQuiz >= [0, 4, 6, 9][a.pace]) {
-    if (w.effect) w.pending = true;
-    else ask(w, false);
-  }
 }
 function block(c, x, y, n, ghost = false) {
   const col = palette[n - 1];
@@ -343,6 +312,14 @@ export const prism = {
     ],
   ],
   restore(w) {
+    delete w.pending;
+    delete w.boost;
+    delete w.slow;
+    delete w.untilQuiz;
+    if (w.gate && !w.gate.timed) {
+      if (w.gate.won) nextFight(w);
+      w.gate = null;
+    }
     if (w.enemy == null) init(w);
     if (w.board.length === 112) {
       const old = w.board;
@@ -357,11 +334,6 @@ export const prism = {
       // Upgrade pre-shape runs once. Keep the stack, score and fight progress.
       w.next = roll(w);
       if (w.hold) w.hold = roll(w);
-      if (w.gate && !w.gate.won) {
-        const saved = w.gate;
-        ask(w, false);
-        w.gate = { ...saved, ...w.gate };
-      }
       push(w);
     }
   },
@@ -373,7 +345,6 @@ export const prism = {
       cleared: 0,
 
       pieces: 0,
-      slow: 0,
     };
     init(w);
     w.next = roll(w);
@@ -391,7 +362,7 @@ export const prism = {
     w.score +
     " points",
   action(w, k, a) {
-    if (w.ko || w.defeat || w.pending || w.over || w.gate) return;
+    if (w.ko || w.defeat || w.over || w.gate) return;
     if (Array.isArray(k)) {
       const { left, top } = layout(w);
       if (Math.abs(k[0] - left) <= 66 && Math.abs(k[1] - (top + 9)) <= 45)
@@ -451,18 +422,12 @@ export const prism = {
       w.ko -= d;
       if (w.ko <= 0) {
         w.ko = 0;
-        ask(w, true);
+        nextFight(w);
       }
       return;
     }
-    if (w.defeat || w.pending) {
-      if (!w.effect) {
-        if (w.defeat) w.over = "Knocked out by " + w.rival;
-        else {
-          w.pending = false;
-          ask(w, false);
-        }
-      }
+    if (w.defeat) {
+      if (!w.effect) w.over = "Knocked out by " + w.rival;
       return;
     }
     w.timer += d;
@@ -471,30 +436,12 @@ export const prism = {
       (a.held.has("ArrowDown")
         ? 0.055
         : Math.max(0.36, 1.04 - w.level * 0.038) *
-          (w.slow ? 2 : active(w, "Flash") ? 0.6 : 1))
+          (active(w, "Flash") ? 0.6 : 1))
     ) {
       w.timer = 0;
       if (fits(w, w.x, w.y + 1)) w.y++;
       else land(w, a);
     }
-  },
-  reward(w, i, b = 0) {
-    if (w.gate.won) {
-      w.level++;
-      opponent(w);
-      w.hp = Math.min(100, w.hp + 15 + (i === 0 ? 35 : 0) + b * 3);
-      w.guard = i === 2 ? 30 : 0;
-      w.boost = i === 1;
-      w.board.fill(0);
-      w.swapped = false;
-      push(w);
-    } else if (i === 0) w.slow = 6 + b;
-    else if (i === 1) w.hp = Math.min(100, w.hp + 20 + b * 4);
-    else {
-      w.guard = Math.min(36, w.guard + 18 + b * 4);
-      w.specialLeft = 0;
-    }
-    w.score += 100 * (1 + b);
   },
   paint(c, w, t) {
     const { x, y, h, size, tall, left, right, top } = layout(w);
@@ -520,7 +467,7 @@ export const prism = {
       if (w.board[i]) block(c, x, y, w.board[i]);
       else rect(c, "#1d2044", x + 1, y + 1, 28, 28, 5);
     }
-    if (!w.ko && !w.defeat && !w.gate?.won) {
+    if (!w.ko && !w.defeat) {
       let ghost = w.y;
       while (fits(w, w.x, ghost + 1)) ghost++;
       for (const [i, j, v] of w.p) {

@@ -7,19 +7,16 @@ const modes = {
     label: "Intensive",
     goal: 100,
     repeats: 3,
-    bonus: "Small",
   },
   balanced: {
     label: "Balanced",
     goal: 80,
     repeats: 2,
-    bonus: "Standard",
   },
   relaxed: {
     label: "Relaxed",
     goal: 60,
     repeats: 2,
-    bonus: "Large",
   },
 };
 type Unit = {
@@ -106,9 +103,9 @@ export default function ArcadePanel({
         Gyakuten Arcade · Assign independent practice
       </summary>
       <p>
-        Choose a text study set. Students can switch games. Games pause for
-        English questions. Correct answers unlock upgrades and supplies. Every
-        third correct answer in a row during a game earns a bonus.
+        Choose a text study set. Students can switch games. Glow Grove and
+        Skywatch 88 pause for one English question at level-up. Other games
+        pause every 45 seconds of play. Students answer correctly to resume.
       </p>
       <form
         style={{ display: "flex", gap: 12, flexWrap: "wrap" }}
@@ -159,8 +156,7 @@ export default function ArcadePanel({
           </select>
         </label>
         <span style={{ flexBasis: "100%" }}>
-          {modes[pace].repeats} consecutive correct answers per item ·{" "}
-          {modes[pace].bonus} bonuses
+          {modes[pace].repeats} consecutive correct answers per item
         </span>
         <label>
           Goal %{" "}

@@ -9,9 +9,9 @@ export const catalog = [
 export const emptyGames = () =>
   Array(1 + Math.max(...catalog.map((g) => g.slot))).fill(null);
 const modes = {
-  intensive: { repeats: 3, bonus: 1 },
-  balanced: { repeats: 2, bonus: 2 },
-  relaxed: { repeats: 2, bonus: 3 },
+  intensive: { repeats: 3 },
+  balanced: { repeats: 2 },
+  relaxed: { repeats: 2 },
 };
 export const modeFor = (unit) => modes[unit.pace] ?? modes.balanced;
 export const mastered = (unit, s) =>

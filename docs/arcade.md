@@ -20,7 +20,7 @@ Run `node --test scripts/arcade/*.test.mjs`. Test a text set with at least two q
 
 Use /arcade/?demo=1 for no-login practice with sample English and Japanese questions. Practice saves separately on the device and never posts results. Open each game online once before using it offline.
 
-Assigned units use the same five games with the teacher's questions. Play pauses for English at power-ups in Glow Grove and Skywatch 88, between Orchard Guard waves, for Pudding Street supplies and improvements, and every 4, 6 or 9 Prism Drop pieces depending on pace and after each knockout. A missed answer shows the correction before another attempt. Choose a reward to continue. Each game keeps its own progress. The five games use save slots 6 through 10. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
+Assigned units use the same five games with the teacher's questions. Glow Grove and Skywatch 88 pause for one question at each level-up after the weapon choice. Orchard Guard, Pudding Street and Prism Drop pause every 45 seconds of active play. The timer saves per game and stops during quizzes and pauses. Correct answers count toward mastery and never grant game bonuses. A missed answer shows the correction before another attempt. Each game keeps its own progress. The five games use save slots 6 through 10. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
 
 ### Balance and controls
 
@@ -30,14 +30,14 @@ In both shooters, keeping a weapon adds a star and increases its damage with dim
 
 Select a tower and tap Aim or press T to change targeting. In Pudding Street, serve the next guest within five seconds to continue a combo. Gold orders have shorter patience and double tips. In Prism Drop use Hold or C once per placement to set a piece aside or swap with the held piece.
 
-Skywatch starts with four aircraft and two stars per aircraft. Damage carries between waves. On losing an aircraft, all weapon ranks drop by one to a minimum of one, and Extra Shot, Rapid Fire and More Damage each lose one upgrade if available. After the fourth aircraft, choose Continue and answer three questions correctly to resume at the same level and wave with four aircraft. Incorrect answers do not reset the count. Continuing preserves the reduced weapon ranks.
+Skywatch starts with four aircraft and two stars per aircraft. Damage carries between waves. On losing an aircraft, all weapon ranks drop by one to a minimum of one, and Extra Shot, Rapid Fire and More Damage each lose one upgrade if available. The run ends when the fourth aircraft is lost.
 
 ### Prism Drop
 
-Fill a row for 24 damage and 10 guard. Clear multiple rows together for 12 extra damage per additional row. Only full horizontal rows clear. Colours identify shapes and have no effect on play. Each shuffled set contains seven different four-block shapes. Next previews the upcoming shape. Hold or C stores the current shape in its starting orientation. Swap retrieves it without consuming Next. Slow fall doubles the time between downward steps for six pieces. Guard absorbs damage before HP. The countdown advances once per piece placed. Every third enemy hit deals double damage. A winning punch cancels the counterattack for that turn.
+Fill a row for 24 damage and 10 guard. Clear multiple rows together for 12 extra damage per additional row. Only full horizontal rows clear. Colours identify shapes and have no effect on play. Each shuffled set contains seven different four-block shapes. Next previews the upcoming shape. Hold or C stores the current shape in its starting orientation. Swap retrieves it without consuming Next. Guard absorbs damage before HP. The countdown advances once per piece placed. Every third enemy hit deals double damage. A winning punch cancels the counterattack for that turn.
 
-After a knockout, answer an English question and choose extra healing, a double hit or a shield. Each new fight starts with an empty board and restores 15 HP up to 100. Six rivals cycle with increasing HP and attack power. They attack more often as you advance, down to every three drops. Losing all HP or filling the board ends the run.
+A knockout advances directly to the next fight. Each new fight starts with an empty board and restores 15 HP up to 100. Six rivals cycle with increasing HP and attack power. They attack more often as you advance, down to every three drops. Losing all HP or filling the board ends the run.
 
-Each rival uses a special on their first hit and every third hit after that. Have 10 guard at impact to prevent the special, including guard earned from that drop. Attack damage beyond your guard still reduces HP. Choosing Guard after a question ends temporary effects. Their duration counts placed pieces, so holding, pausing and answering questions do not use up drops.
+Each rival uses a special on their first hit and every third hit after that. Have 10 guard at impact to prevent the special, including guard earned from that drop. Attack damage beyond your guard still reduces HP. Their duration counts placed pieces, so holding, pausing and answering questions do not use up drops.
 
 Pepper hides the landing guide, Flash speeds up falling, Onyx hides Next and Blaze locks Hold for two drops each. Storm freezes rotation for one drop. Boulder raises one grey row with two adjacent gaps only when the top five rows are empty. This row stays on the board until cleared.
