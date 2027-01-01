@@ -1,5 +1,7 @@
 import {
   camera,
+  zoom,
+  atlas,
   approach,
   width,
   height,
@@ -53,9 +55,11 @@ function shoot(w, sky, angle) {
     if (i > 0) b.side = true;
     w.shots.push(b);
   }
+  const interval = sky
+    ? [0.235, 0.32, 0.48, 0.58, 0.58]
+    : [0.18, 0.265, 0.39, 0.47, 0.31];
   w.fire =
-    [0.18, 0.265, 0.39, 0.47, sky ? 0.45 : 0.31][type] /
-    (1 + 0.12 * Math.min(4, w.skills[1]));
+    interval[type] / (1 + (sky ? 0.08 : 0.12) * Math.min(4, w.skills[1]));
   if (w.shots.length > 40) w.shots.splice(0, w.shots.length - 40);
 }
 function strike(w, sky, b, e) {
@@ -68,7 +72,13 @@ function strike(w, sky, b, e) {
         ? 0.76
         : 0.48
     : 1;
-  const damage = base * power(w, id) * side;
+  // Keep a single laser hit lethal against the weakest aircraft, but limit
+  // stacked damage and overlapping fan shots against heavy targets.
+  const damage = sky
+    ? (id === 4 ? 2 : base) *
+      (1 + 0.55 * (power(w, id) - 1)) *
+      (b.side ? side * 0.6 : 1)
+    : base * power(w, id) * side;
   e.hp -= damage;
   if (id === 3)
     for (const other of w.enemies) {
@@ -111,6 +121,33 @@ function spawn(w, sky) {
   });
   w.born++;
 }
+function respawn(w) {
+  w.x = 360;
+  w.y = 390;
+  w.hp = 2;
+  w.shield = 2.4;
+  w.hazards = [];
+  w.shots = [];
+  w.cool = 0;
+  w.chain = 0;
+}
+function losePlane(w) {
+  w.lives--;
+  w.ranks = w.ranks.map((r) => Math.max(1, r - 1));
+  for (let i = 0; i < 3; i++) w.skills[i] = Math.max(0, w.skills[i] - 1);
+  if (!w.lives) {
+    w.over = "Out of lives";
+    return;
+  }
+  respawn(w);
+  w.flash = 2;
+  w.upgrade =
+    "Life lost · Weapon ★" +
+    rank(w) +
+    " · " +
+    w.lives +
+    (w.lives === 1 ? " life left" : " lives left");
+}
 function make(sky) {
   const weapons = [
     ["Laser", "Fires fast in a straight line"],
@@ -143,17 +180,54 @@ function make(sky) {
   const current = (w) => weapons[w.weapon ?? 0][0];
   return {
     camera: sky ? null : camera,
+    zoom: sky ? null : zoom,
+    map: sky ? null : atlas,
+    continueRun: sky
+      ? (w) => {
+          if (!w.over || w.lives !== 0) return;
+          delete w.over;
+          w.gate = {
+            revive: true,
+            title: "Continue · Level " + w.level + " · Wave " + w.round,
+            remaining: 3,
+            why: "Get 3 correct to recover all four lives. Mistakes don’t reset your progress.",
+            options: [["Resume flight", "4 lives · 2 stars each"]],
+          };
+        }
+      : null,
     restore(w) {
       if (!sky) enter(w);
       w.ranks ??= [1, 1, 1, 1, 1];
-      if (w.gate && w.offer) w.gate.options = labels(w.offer, w);
+      if (sky && w.lives == null) {
+        w.lives = w.over ? 0 : 4;
+        w.max = 2;
+        w.hp = w.over ? 0 : Math.min(2, w.hp);
+        if (w.gate && w.offer)
+          w.offer = w.offer.map((o) =>
+            typeof o === "number"
+              ? o === 4
+                ? 7
+                : o
+              : o.perk === 4
+                ? { ...o, perk: 7 }
+                : o,
+          );
+      }
+      if (w.gate && !w.gate.revive && w.offer)
+        w.gate.options = labels(w.offer, w);
     },
     title: sky ? "Skywatch 88" : "Glow Grove",
     genre: sky ? "VERTICAL SHOOTER" : "SURVIVAL",
     help: sky
-      ? "Drag or use arrows to fly. Auto-fire is on. Defeat aircraft and collect stars for random weapon choices. Thread through enemy fire and use Pulse to cancel bullets. Crush the flagship every third wave."
-      : "Drag or use arrows to move. Your lantern auto-aims. Gather stars for random weapon choices. Use Pulse when surrounded. Defeat each boss. Green springs heal you or give XP.",
+      ? "Drag or use arrows to fly. Pulse clears bullets. Four lives, two hits each. Lose a life and weapons drop one rank. Out of lives? Get three answers right to continue."
+      : "Hold or drag to travel. Use Map to find green springs and Zoom to see farther. Collect stars, fire Pulse and defeat each boss.",
     buttons: [
+      ...(sky
+        ? []
+        : [
+            ["KeyM", "Map"],
+            ["KeyZ", (w) => (w.closeView ? "Zoom out" : "Zoom in")],
+          ]),
       [
         "Space",
         (w) =>
@@ -164,15 +238,16 @@ function make(sky) {
       score: 0,
       x: sky ? 360 : width / 2,
       y: sky ? 390 : height / 2,
-      forest: !sky,
+      forest: sky ? false : 2,
+      ...(sky ? { lives: 4 } : {}),
       springs: 0,
       ranks: [1, 1, 1, 1, 1],
       round: 1,
       time: 0,
       born: 0,
       kills: 0,
-      hp: 6,
-      max: 6,
+      hp: sky ? 2 : 6,
+      max: sky ? 2 : 6,
       shield: 1.2,
       cool: 0,
       pulse: 0,
@@ -199,6 +274,10 @@ function make(sky) {
       w.kills +
       " defeated",
     action(w, k, a) {
+      if (!sky && k === "KeyZ") {
+        w.closeView = !w.closeView;
+        return;
+      }
       if (k !== "Space" || w.cool > 0) return;
       w.cool = Math.max(3, 8 - Math.min(4, w.skills[3]) * 1.1);
       w.pulse = 0.36;
@@ -216,6 +295,14 @@ function make(sky) {
         }
     },
     reward(w, i, b = 0) {
+      if (sky && w.gate?.revive) {
+        if (!w.gate.earned || w.gate.remaining !== 0) return;
+        w.lives = 4;
+        respawn(w);
+        w.flash = 1.6;
+        w.upgrade = "Back in flight · 4 lives";
+        return;
+      }
       // Numeric offers are also used by saves from before the weapon draft.
       const choice = w.offer[i];
       if (typeof choice === "object") {
@@ -232,10 +319,10 @@ function make(sky) {
       }
       const skill = typeof choice === "object" ? choice.perk : choice;
       if (skill < 6) w.skills[skill]++;
-      if (skill === 6) w.hp = Math.min(w.max, w.hp + 2);
+      if (skill === 6 && !sky) w.hp = Math.min(w.max, w.hp + 2);
       if (skill === 7) w.cool = 0;
       if (skill === 8) w.score += 500;
-      if (skill === 4) {
+      if (skill === 4 && !sky) {
         if (w.max < 10) w.max++;
         w.hp = Math.min(w.max, w.hp + 2);
       }
@@ -260,14 +347,15 @@ function make(sky) {
         dy = Number(a.held.has("ArrowDown")) - Number(a.held.has("ArrowUp"));
       if (a.target) {
         const [cx, cy] = sky ? [0, 0] : camera(w);
-        dx = a.target[0] + cx - w.x;
-        dy = a.target[1] + cy - w.y;
+        const scale = sky ? 1 : zoom(w);
+        dx = a.target[0] / scale + cx - w.x;
+        dy = a.target[1] / scale + cy - w.y;
       }
       const speed = a.target
         ? Math.min(1, (d * 286) / Math.max(1, Math.hypot(dx, dy)))
         : (d * 253) / Math.max(1, Math.hypot(dx, dy));
       w.x = clamp(w.x + dx * speed, 24, sky ? 696 : width - 24);
-      w.y = clamp(w.y + dy * speed, 70, sky ? 451 : height - 26);
+      w.y = clamp(w.y + dy * speed, sky ? 70 : 92, sky ? 451 : height - 26);
       if (!sky) gather(w, a);
       const quota = 9 + Math.min(26, w.round * 3);
       w.spawn -= d;
@@ -316,7 +404,7 @@ function make(sky) {
         w.shield = 1.45;
         a.hit();
         a.burst(w.x, w.y, "#ff829c", "−1");
-        if (!w.hp) w.over = sky ? "Squadron grounded" : "Lantern down";
+        if (!w.hp && !sky) w.over = "Lantern down";
       };
       for (const e of w.enemies) {
         e.phase += d;
@@ -468,12 +556,16 @@ function make(sky) {
         }
         if (e.hp <= 0 || (sky && e.y > 517)) w.enemies.splice(i, 1);
       }
+      if (sky && w.hp === 0) {
+        losePlane(w);
+        return;
+      }
       if (w.over) return;
       if (w.born >= quota && !w.enemies.length) {
         w.round++;
         w.spawn = 1.7;
         w.born = 0;
-        w.hp = Math.min(w.max, w.hp + 1);
+        if (!sky) w.hp = Math.min(w.max, w.hp + 1);
         w.hazards = [];
         w.springs = 0;
         a.burst(
@@ -503,14 +595,17 @@ function make(sky) {
       if (w.xp >= need) {
         w.xp -= need;
         const pool = [0, 1, 2, 3, 4, 5].filter(
-          (i) => s[i] < [3, 4, 5, 4, 4, 4][i],
+          (i) => (!sky || i !== 4) && s[i] < [3, 4, 5, 4, 4, 4][i],
         );
         const alternatives = [0, 1, 2, 3, 4].filter(
           (id) => id !== (w.weapon ?? 0),
         );
         // All choices grant a perk so a weapon swap never costs a level.
         w.offer = [pick(alternatives), pick(alternatives), w.weapon ?? 0].map(
-          (weapon) => ({ weapon, perk: pick(pool.length ? pool : [6, 7, 8]) }),
+          (weapon) => ({
+            weapon,
+            perk: pick(pool.length ? pool : sky ? [7, 8] : [6, 7, 8]),
+          }),
         );
         w.gate = {
           title: "Level " + (w.level + 1) + " · Choose a weapon",
@@ -724,11 +819,16 @@ function make(sky) {
         );
       }
       if (w.flash > 0) {
-        rect(c, "#11132aec", 144, 421, 432, 40, 14);
-        txt(c, w.upgrade, 360, 441, 20, "#fff1ae");
+        rect(c, "#11132aec", 144, (w.viewHeight || 480) - 59, 432, 40, 14);
+        txt(c, w.upgrade, 360, (w.viewHeight || 480) - 39, 20, "#fff1ae");
       }
       rect(c, "#10142dee", 0, 0, 720, 42);
-      txt(c, "♥ " + w.hp + " / " + w.max, 20, 19, 21, "#ff91ab", "left");
+      if (sky) {
+        for (let i = 0; i < 2; i++)
+          star(c, 16 + i * 24, 20, 11, i < w.hp ? "#ffda52" : "#565778");
+        ship(c, 78, 21, 0.48, "#54ffe3");
+        txt(c, "×" + w.lives, 103, 20, 18, "#cafffa");
+      } else txt(c, "♥ " + w.hp + " / " + w.max, 20, 19, 21, "#ff91ab", "left");
       txt(c, "W" + w.round, 150, 20, 17);
       txt(c, current(w), 237, 20, 15, trails[w.weapon ?? 0]);
       txt(c, "★" + tier, 331, 20, 17, "#ffdc68");

@@ -24,8 +24,10 @@ Assigned units use the same five games with the teacher's questions. Play pauses
 
 ### Balance and controls
 
-In Glow Grove, drag away from the hero or use WASD or the arrow keys to explore the 2160 × 1600 forest. The minimap shows springs in green, enemies in red, bosses in gold and the hero in white. Each spring gives one heart or two XP once per wave. Watch the red attack line and sidestep. Every wave requires defeating a boss.
+In Glow Grove, drag away from the hero or use WASD or the arrow keys to explore the 7200 × 4800 forest. The minimap shows springs in green, enemies in red, bosses in gold and the hero in white. Map pauses the action and shows the whole forest. Zoom switches between close and wide views. Each spring gives one heart or two XP once per wave. Watch the red attack line and sidestep. Every wave requires defeating a boss.
 
 In both shooters, keeping a weapon adds a star and increases its damage with diminishing returns. Switching preserves each weapon's rank for the rest of the run. Side shots are weaker than the main shot. Homing missiles have limited turning speed and flight time. In Skywatch, consecutive kills within 2.8 seconds increase score until the player takes a hit or the timer expires.
 
 Select a tower and tap Aim or press T to change targeting. In Pudding Street, serve the next guest within five seconds to continue a combo. Gold orders have shorter patience and double tips. In Prism Drop use Hold or C once per placement to set a piece aside or swap with the held piece.
+
+Skywatch starts with four aircraft and two stars per aircraft. Damage carries between waves. On losing an aircraft, all weapon ranks drop by one to a minimum of one, and Extra Shot, Rapid Fire and More Damage each lose one upgrade if available. After the fourth aircraft, choose Continue and answer three questions correctly to resume at the same level and wave with four aircraft. Incorrect answers do not reset the count. Continuing preserves the reduced weapon ranks.

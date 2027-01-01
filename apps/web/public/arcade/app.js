@@ -233,7 +233,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-8";
+const cacheName = "gyakuten-arcade-9";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -343,7 +343,7 @@ function showLibrary() {
         ? "Best " +
             Math.max(w.best || 0, w.score) +
             " · " +
-            (w.over ? "Replay" : "Resume") +
+            (w.over ? (g.id === "jet" ? "Continue" : "Replay") : "Resume") +
             " →"
         : g.art + " →",
     );

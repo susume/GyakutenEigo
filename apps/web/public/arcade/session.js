@@ -133,6 +133,34 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   canvas.setAttribute("aria-label", game.title);
   const c = canvas.getContext("2d");
   c.scale(1.5, 1.5);
+  // Portrait phones can show more forest above and below the player.
+  // Screen geometry is local to the device and never part of a save.
+  if (game.camera) {
+    function fit() {
+      const width = root.getBoundingClientRect().width;
+      const h = Math.round(
+        Math.min(
+          1020,
+          Math.max(480, ((innerHeight - 184) * 720) / Math.max(1, width)),
+        ),
+      );
+      const ratio = width < 600 ? 1 : 1.5;
+      Object.defineProperty(w, "viewHeight", {
+        value: h,
+        configurable: true,
+        enumerable: false,
+      });
+      canvas.width = 720 * ratio;
+      canvas.height = Math.round(h * ratio);
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+    fit();
+    listen(window, "resize", () => {
+      fit();
+      if (mapOpen) game.map(c, w);
+      else draw();
+    });
+  }
   const pad = make(root, "div", "", "solo-pad"),
     overlay = make(root, "div", "", "solo-modal");
   const status = make(root, "small");
@@ -145,6 +173,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     game.paint(c, w, age);
     if (game.camera) {
       const [x, y] = game.camera(w);
+      c.scale(game.zoom(w), game.zoom(w));
       c.translate(-x, -y);
     }
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -196,7 +225,9 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     if (desc) make(overlay, "p", desc);
     overlay.scrollTop = 0;
   }
+  let mapOpen = false;
   function resume() {
+    mapOpen = false;
     enableSound();
     if (w.over || w.gate) return interrupt();
     paused = false;
@@ -217,7 +248,11 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   function options() {
     const gate = w.gate;
     dialog(
-      gate.bonus ? "STREAK BONUS  ✦" : "CORRECT  ✓",
+      gate.revive
+        ? "3 / 3 CORRECT"
+        : gate.bonus
+          ? "STREAK BONUS  ✦"
+          : "CORRECT  ✓",
       gate.title,
       gate.note,
     );
@@ -277,6 +312,12 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         w.over,
         game.status(w),
       );
+      if (game.continueRun)
+        btn(overlay, "Continue · 3 correct answers", () => {
+          game.continueRun(w);
+          persist();
+          question();
+        });
       btn(overlay, "Play again", () => {
         const best = w.best;
         for (const k of Object.keys(w)) delete w[k];
@@ -290,6 +331,13 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   }
   function action(key) {
     if (paused) return;
+    if (key === "KeyM" && game.map) {
+      stop();
+      mapOpen = true;
+      game.map(c, w);
+      status.textContent = "Map paused · Tap the map or press M to return";
+      return;
+    }
     game.action?.(w, key, api);
     if (w.gate || w.over) interrupt();
     else refresh();
@@ -299,10 +347,14 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     const r = canvas.getBoundingClientRect();
     return [
       ((e.clientX - r.left) * 720) / r.width,
-      ((e.clientY - r.top) * 480) / r.height,
+      ((e.clientY - r.top) * (w.viewHeight || 480)) / r.height,
     ];
   }
   listen(canvas, "pointerdown", (e) => {
+    if (mapOpen) {
+      resume();
+      return;
+    }
     if (paused) return;
     canvas.setPointerCapture(e.pointerId);
     target = point(e);
@@ -316,6 +368,11 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       target = null;
     });
   listen(window, "keydown", (e) => {
+    if (mapOpen && ["KeyM", "Escape"].includes(e.code) && !e.repeat) {
+      e.preventDefault();
+      resume();
+      return;
+    }
     if (paused || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === "Escape") return pause();
     const key =
@@ -358,7 +415,9 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     age += dt;
     since += dt;
     for (let t = 0; t < dt; t += 1 / 90) {
+      const lives = w.lives;
       game.tick(w, api, Math.min(1 / 90, dt - t));
+      if (lives !== w.lives) persist();
       if (w.gate || w.over) return interrupt();
     }
     draw(dt);
