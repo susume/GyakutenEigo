@@ -16,6 +16,7 @@ export function chooseQuestion(unit, state, last) {
   return { index, order };
 }
 export function mountSolo(game, w, root, unit, state, save, exit) {
+  game.restore?.(w);
   const ctrl = new AbortController(),
     held = new Set(),
     fx = [];

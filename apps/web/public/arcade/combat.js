@@ -22,6 +22,11 @@ const skills = [
   ["Repair kit", "Gain a heart and heal two"],
   ["Tractor field", "Pull crystals in from further away"],
 ];
+export const xpNeeded = (level) =>
+  4 + 2 * (level - 1) + Math.floor((level - 1) ** 2 / 24);
+const trails = ["#6affde", "#ffbe57", "#b599ff", "#ff709d", "#99ff6a"];
+const pick = (pool) =>
+  pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
 function spawn(w, sky) {
   const kind = w.born % 7 === 6 ? 2 : w.born % 3 === 2 ? 1 : 0;
   let x = 34 + Math.random() * 652,
@@ -38,7 +43,9 @@ function spawn(w, sky) {
       y = 510 - y;
     }
   }
-  const hp = Math.ceil((kind === 2 ? 3 : 1) * (1 + 0.26 * (w.round - 1)));
+  const hp = Math.round(
+    (kind === 2 ? 3 : 1) * (1 + 0.16 * (w.round - 1) + 0.32 * (w.level - 1)),
+  );
   w.enemies.push({
     x,
     y,
@@ -51,12 +58,22 @@ function spawn(w, sky) {
   w.born++;
 }
 function make(sky) {
+  const weapons = [
+    [sky ? "Vulcan" : "Firefly", "Rapid concentrated fire"],
+    [sky ? "Sunburst" : "Thorn fan", "Three shots in a wide fan"],
+    [sky ? "Seekers" : "Spirit bees", "Homing shots hunt nearby enemies"],
+    [sky ? "Nova bomb" : "Ember seed", "Blasts every enemy within 80 pixels"],
+    sky
+      ? ["Rail lance", "Heavy high-speed bolts"]
+      : ["Petal wheel", "Eight petals in all directions"],
+  ];
+  const current = (w) => weapons[w.weapon ?? 0][0];
   return {
     title: sky ? "Skywatch 88" : "Glow Grove",
     genre: sky ? "VERTICAL SHOOTER" : "SURVIVAL",
     help: sky
-      ? "Drag or use arrows to fly. Auto-fire targets straight ahead. Thread through enemy fire and use Pulse to cancel bullets. Crush the flagship every third wave."
-      : "Drag or use arrows to move. Your lantern auto-aims. Gather glowing shards to evolve. Use Pulse when surrounded. A giant appears every third wave.",
+      ? "Drag or use arrows to fly. Auto-fire is on. Defeat aircraft and collect stars for random weapon choices. Thread through enemy fire and use Pulse to cancel bullets. Crush the flagship every third wave."
+      : "Drag or use arrows to move. Your lantern auto-aims. Gather stars for random weapon choices. Use Pulse when surrounded. A giant appears every third wave.",
     buttons: [
       [
         "Space",
@@ -81,6 +98,7 @@ function make(sky) {
       spawn: 0.2,
       level: 1,
       xp: 0,
+      weapon: 0,
       skills: [0, 0, 0, 0, 0, 0],
       enemies: [],
       shots: [],
@@ -88,7 +106,14 @@ function make(sky) {
       loot: [],
     }),
     status: (w) =>
-      "Wave " + w.round + " · Level " + w.level + " · " + w.kills + " defeated",
+      current(w) +
+      " · " +
+      w.xp +
+      "/" +
+      xpNeeded(w.level) +
+      " XP · " +
+      w.kills +
+      " defeated",
     action(w, k, a) {
       if (k !== "Space" || w.cool > 0) return;
       w.cool = Math.max(3, 8 - w.skills[3] * 1.5);
@@ -107,7 +132,13 @@ function make(sky) {
         }
     },
     reward(w, i, b = 0) {
-      const skill = w.offer[i];
+      // Numeric offers are also used by saves from before the weapon draft.
+      const choice = w.offer[i];
+      if (typeof choice === "object") {
+        w.weapon = choice.weapon;
+        w.fire = 0;
+      }
+      const skill = typeof choice === "object" ? choice.perk : choice;
       w.skills[skill]++;
       if (skill === 4) {
         w.max++;
@@ -118,7 +149,8 @@ function make(sky) {
       w.score += b * 100;
     },
     tick(w, a, d) {
-      const s = w.skills;
+      const s = w.skills,
+        pressure = 1 + Math.min(0.55, (w.level - 1) * 0.035);
       w.time += d;
       w.cool = Math.max(0, w.cool - d);
       w.shield = Math.max(0, w.shield - d);
@@ -139,10 +171,10 @@ function make(sky) {
       w.spawn -= d;
       if (w.spawn <= 0 && w.born < quota && w.enemies.length < 23) {
         spawn(w, sky);
-        w.spawn = Math.max(0.24, 0.78 - 0.052 * w.round);
+        w.spawn = Math.max(0.24, (0.78 - 0.042 * w.round) / pressure);
       }
       if (w.born === quota && w.round % 3 === 0) {
-        const hp = 30 + w.round * 8;
+        const hp = 26 + w.round * 6 + w.level * 5;
         w.enemies.push({
           kind: 3,
           x: 360,
@@ -164,17 +196,29 @@ function make(sky) {
           );
           angle = Math.atan2(e.y - w.y, e.x - w.x);
         }
-        const n = Math.min(5, 1 + s[0]);
+        const type = w.weapon ?? 0,
+          ring = type === 4 && !sky;
+        const n = (ring ? 8 : type === 1 ? 3 : 1) + s[0];
+        const speed = [550, 490, 350, 415, sky ? 860 : 440][type];
         for (let i = 0; i < n; i++) {
-          const r = angle + (i - (n - 1) / 2) * (sky ? 0.135 : 0.22);
+          const r =
+            angle +
+            (ring
+              ? (TAU * i) / n
+              : (i - (n - 1) / 2) * (type === 1 ? 0.28 : sky ? 0.12 : 0.18));
           w.shots.push({
             x: w.x,
             y: w.y,
-            vx: Math.cos(r) * 550,
-            vy: Math.sin(r) * 550,
+            vx: Math.cos(r) * speed,
+            vy: Math.sin(r) * speed,
+            type,
           });
         }
-        w.fire = Math.max(0.115, (sky ? 0.215 : 0.32) * Math.pow(0.82, s[1]));
+        w.fire = Math.max(
+          0.09,
+          [0.17, 0.32, 0.34, 0.52, sky ? 0.39 : 0.42][type] *
+            Math.pow(0.82, s[1]),
+        );
         if (w.shots.length > 40) w.shots.splice(0, w.shots.length - 40);
       }
       const hurt = () => {
@@ -194,17 +238,19 @@ function make(sky) {
             26,
             694,
           );
-          e.y += boss ? (104 - e.y) * d : (e.kind === 1 ? 94 : 62) * d;
+          e.y += boss
+            ? (104 - e.y) * d
+            : (e.kind === 1 ? 94 : 62) * pressure * d;
         } else {
           const angle = Math.atan2(w.y - e.y, w.x - e.x);
           const v =
             (boss ? 52 : e.kind === 1 ? 114 : e.kind === 2 ? 45 : 67) +
-            Math.min(w.round * 4, 76);
+            Math.min(w.round * 3 + w.level * 3, 90);
           e.x += d * v * Math.cos(angle);
           e.y += d * v * Math.sin(angle);
         }
         if (
-          (boss || sky || e.kind === 2) &&
+          (boss || (sky && (w.level > 1 || e.kind === 1)) || e.kind === 2) &&
           (e.fire -= d) <= 0 &&
           w.hazards.length < 28
         ) {
@@ -215,11 +261,11 @@ function make(sky) {
             w.hazards.push({
               x: e.x,
               y: e.y,
-              vx: 155 * Math.cos(r),
-              vy: 155 * Math.sin(r),
+              vx: 155 * pressure * Math.cos(r),
+              vy: 155 * pressure * Math.sin(r),
             });
           }
-          e.fire = boss ? 1.5 : e.kind === 1 ? 3.4 : 2.5;
+          e.fire = (boss ? 1.5 : e.kind === 1 ? 3.4 : 2.5) / pressure;
         }
         if (dist(e, w) < (boss ? 45 : 24) && e.hp > 0) {
           hurt();
@@ -229,6 +275,14 @@ function make(sky) {
       for (const list of [w.shots, w.hazards])
         for (let i = list.length - 1; i >= 0; i--) {
           const b = list[i];
+          if (b.type === 2 && w.enemies.length) {
+            const target = w.enemies.reduce((p, q) =>
+              dist(p, b) < dist(q, b) ? p : q,
+            );
+            const r = Math.atan2(target.y - b.y, target.x - b.x);
+            b.vx = 350 * Math.cos(r);
+            b.vy = 350 * Math.sin(r);
+          }
           b.x += d * b.vx;
           b.y += d * b.vy;
           let dead = b.x < 0 || b.x > 720 || b.y < 26 || b.y > 492;
@@ -240,7 +294,13 @@ function make(sky) {
           } else
             for (const e of w.enemies)
               if (e.hp > 0 && dist(e, b) < (e.kind === 3 ? 44 : 20)) {
-                e.hp -= 1 + s[2];
+                const damage =
+                  (1 + s[2]) * [1, 1, 2, 2, sky ? 4 : 1][b.type ?? 0];
+                if (b.type === 3) {
+                  for (const other of w.enemies)
+                    if (dist(other, b) <= 80) other.hp -= damage;
+                  a.burst(b.x, b.y, trails[3], "", 18);
+                } else e.hp -= damage;
                 dead = true;
                 a.burst(b.x, b.y, "#fff3b2", "", 3);
                 break;
@@ -253,6 +313,7 @@ function make(sky) {
           const boss = e.kind === 3;
           w.score += boss ? 1000 : 50;
           w.kills++;
+          if (sky) w.xp++;
           a.burst(
             e.x,
             e.y,
@@ -274,7 +335,7 @@ function make(sky) {
         w.hp = Math.min(w.max, w.hp + 1);
         w.hazards = [];
         a.burst(360, 175, "#fff7b0", "WAVE " + w.round, 20);
-        w.xp = Math.max(w.xp + 2, 3 + Math.min(w.level, 7));
+        w.xp += 4;
       }
       for (let i = w.loot.length - 1; i >= 0; i--) {
         const l = w.loot[i],
@@ -290,22 +351,29 @@ function make(sky) {
         } else if (sky) l.y += d * 66;
         if (l.y > 510) w.loot.splice(i, 1);
       }
-      const need = 3 + Math.min(w.level, 7);
+      const need = xpNeeded(w.level);
       if (w.xp >= need) {
         w.xp -= need;
         const pool = [0, 1, 2, 3, 4, 5].filter(
           (i) => ![0, 1, 3, 5].includes(i) || s[i] < 4,
         );
-        w.offer = [];
-        while (pool.length && w.offer.length < 3)
-          w.offer.push(
-            pool.splice(Math.floor(Math.random() * pool.length), 1)[0],
-          );
+        const alternatives = [0, 1, 2, 3, 4].filter(
+          (id) => id !== (w.weapon ?? 0),
+        );
+        // All choices grant a perk so a weapon swap never costs a level.
+        w.offer = [pick(alternatives), pick(alternatives), w.weapon ?? 0].map(
+          (weapon) => ({ weapon, perk: pick(pool.length ? pool : [2, 4]) }),
+        );
         w.gate = {
-          title: "Level " + (w.level + 1) + " · Choose a power",
+          title: "Level " + (w.level + 1) + " · Armoury",
           why: "Answer to evolve. The battle is frozen.",
           remaining: a.pace === 1 ? 2 : 1,
-          options: w.offer.map((i) => skills[i]),
+          options: w.offer.map(({ weapon, perk }, i) => [
+            (i === 2 ? "Keep " : "") + weapons[weapon][0],
+            (i === 2 ? skills[perk][1] : weapons[weapon][1]) +
+              " · +" +
+              skills[perk][0],
+          ]),
         };
       }
     },
@@ -387,7 +455,18 @@ function make(sky) {
         ship(c, w.x, w.y, 0.93, "#54ffe3");
       } else critter(c, w.x, w.y, 1, 1, t);
       for (const b of w.shots) {
-        line(c, "#6affde", 7, b.x, b.y, b.x - b.vx * 0.02, b.y - b.vy * 0.02);
+        const color = trails[b.type ?? 0],
+          tail = b.type === 4 ? 0.044 : 0.023;
+        line(
+          c,
+          color,
+          b.type === 3 ? 14 : 7,
+          b.x,
+          b.y,
+          b.x - b.vx * tail,
+          b.y - b.vy * tail,
+        );
+        if (b.type === 2) star(c, b.x, b.y, 9, color);
         disk(c, "white", b.x, b.y, 3);
       }
       for (const b of w.hazards) {
@@ -396,7 +475,8 @@ function make(sky) {
       }
       rect(c, "#10142dee", 0, 0, 720, 42);
       txt(c, "♥ " + w.hp + " / " + w.max, 20, 19, 21, "#ff91ab", "left");
-      txt(c, "WAVE " + w.round, 220, 19, 18);
+      txt(c, "W" + w.round, 150, 20, 17);
+      txt(c, current(w), 239, 20, 17, trails[w.weapon ?? 0]);
       txt(c, "LV " + w.level, 343, 19, 18, "#fff699");
       rect(c, "#43416a", 385, 14, 125, 11, 6);
       rect(
@@ -404,7 +484,7 @@ function make(sky) {
         "#ffdb62",
         385,
         14,
-        125 * Math.min(1, w.xp / (3 + Math.min(7, w.level))),
+        125 * Math.min(1, w.xp / xpNeeded(w.level)),
         11,
         6,
       );
