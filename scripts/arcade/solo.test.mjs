@@ -669,3 +669,24 @@ test("Skywatch losing a plane downgrades the next missile volley", () => {
   jet.tick(w, api, 1 / 90);
   assert.equal(w.shots.length, 3);
 });
+for (const game of [grove, jet]) {
+  test(
+    game.title +
+      " keeps Spread Shot's inner angles and damage while adding outer shots",
+    () => {
+      const fans = [1, 3, 5].map((stars) => {
+        const w = game.start();
+        w.weapon = 1;
+        w.ranks[1] = stars;
+        w.spawn = 100;
+        w.enemies = [
+          { kind: 0, x: w.x, y: w.y - 190, hp: 100, max: 100, fire: 100 },
+        ];
+        game.tick(w, api, 1 / 90);
+        return w.shots.map((b) => [b.vx, b.vy, b.share ?? 1]);
+      });
+      assert.deepEqual(fans[1].slice(0, 3), fans[0]);
+      assert.deepEqual(fans[2].slice(0, 5), fans[1]);
+    },
+  );
+}
