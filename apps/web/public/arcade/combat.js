@@ -26,6 +26,26 @@ import {
 } from "./studio.js";
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const rank = (w, id = w.weapon ?? 0) => w.ranks?.[id] ?? 1;
+const stage = (stars) => (stars >= 5 ? 3 : stars >= 3 ? 2 : stars >= 2 ? 1 : 0);
+function evolution(id, stars, sky) {
+  const step = stage(stars);
+  if (step === 1) return "Charged shots";
+  if (step < 2) return "";
+  return [
+    step === 2 ? "Wide beam" : "Triple beam",
+    step === 2 ? "Wider fan" : "Full fan",
+    step === 2 ? "Triple launch" : "Missile swarm",
+    step === 2 ? "Bigger blast" : "Giant blast",
+    sky
+      ? step === 2
+        ? "Forked bolt"
+        : "Storm bolt"
+      : step === 2
+        ? "Wide pulse"
+        : "Full circle",
+  ][id];
+}
+const blastRadius = (step) => [75, 80, 92, 106][step];
 const bossNames = ["Thorn King", "Moon Moth", "Storm Fox"];
 const power = (w, type) =>
   1 +
@@ -36,7 +56,11 @@ function shoot(w, sky, angle) {
   const type = w.weapon ?? 0,
     ring = type === 4 && !sky,
     extra = Math.min(3, w.skills[0]);
-  const n = (ring ? 8 : type === 1 ? 3 : 1) + extra;
+  const step = stage(rank(w, type));
+  const baseCount = (ring ? 8 : type === 1 ? 3 : 1) + extra;
+  const added =
+    ring || type === 1 || type === 2 ? Math.max(0, step - 1) * 2 : 0;
+  const n = baseCount + added;
   const speed = [550, 490, 340, 415, sky ? 860 : 440][type];
   for (let i = 0; i < n; i++) {
     const offset = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
@@ -44,7 +68,16 @@ function shoot(w, sky, angle) {
       angle +
       (ring
         ? (TAU * i) / n
-        : offset * (type === 1 ? 0.28 : sky ? 0.155 : 0.21));
+        : offset *
+          (type === 1
+            ? added
+              ? 0.21
+              : 0.28
+            : type === 2 && added
+              ? 0.48
+              : sky
+                ? 0.155
+                : 0.21));
     const b = {
       x: w.x,
       y: w.y,
@@ -52,7 +85,14 @@ function shoot(w, sky, angle) {
       vy: Math.sin(r) * speed,
       type,
     };
-    if (i > 0) b.side = true;
+    b.step = step;
+    if (i > 0) {
+      b.side = true;
+      // Split a limited side-shot budget over the wider volley.
+      if (added)
+        b.share = (baseCount - 1 + Math.min(1, added * 0.25)) / (n - 1);
+      if (type === 2 && added) b.coast = 0.09;
+    }
     w.shots.push(b);
   }
   const interval = sky
@@ -79,11 +119,13 @@ function strike(w, sky, b, e) {
       (1 + 0.55 * (power(w, id) - 1)) *
       (b.side ? side * 0.6 : 1)
     : base * power(w, id) * side;
-  e.hp -= damage;
+  e.hp -= damage * (b.share ?? 1);
   if (id === 3)
     for (const other of w.enemies) {
       const r = dist(other, b);
-      if (other !== e && r < 75) other.hp -= damage * (1 - r / 110);
+      const radius = blastRadius(b.step ?? 0);
+      if (other !== e && r < radius)
+        other.hp -= damage * (1 - r / (radius + 35));
     }
 }
 export const xpNeeded = (level) =>
@@ -161,7 +203,14 @@ function make(sky) {
         i === 2
           ? [
               "Keep " + weapons[weapon][0],
-              "★" + rank(w, weapon) + " → ★" + (rank(w, weapon) + 1),
+              "★" +
+                rank(w, weapon) +
+                " → ★" +
+                (rank(w, weapon) + 1) +
+                " · " +
+                ([2, 3, 5].includes(rank(w, weapon) + 1)
+                  ? evolution(weapon, rank(w, weapon) + 1, sky)
+                  : "More damage"),
             ]
           : weapons[weapon],
       ),
@@ -279,7 +328,11 @@ function make(sky) {
       if (keep) w.ranks[weapon]++;
       w.weapon = weapon;
       w.flash = 1.65;
-      w.upgrade = keep ? "★ " + current(w) + " " + rank(w) : current(w);
+      w.upgrade =
+        current(w) +
+        " ★" +
+        rank(w) +
+        (stage(rank(w)) ? " · " + evolution(weapon, rank(w), sky) : "");
       w.fire = 0;
     },
     tick(w, a, d) {
@@ -348,6 +401,7 @@ function make(sky) {
           angle = Math.atan2(e.y - w.y, e.x - w.x);
         }
         shoot(w, sky, angle);
+        a.cue?.("fire", w.weapon ?? 0, stage(rank(w)));
       }
       const hurt = () => {
         if (w.shield > 0) return;
@@ -438,7 +492,8 @@ function make(sky) {
       for (const list of [w.shots, w.hazards])
         for (let i = list.length - 1; i >= 0; i--) {
           const b = list[i];
-          if (b.type === 2 && w.enemies.length) {
+          if (b.coast > 0) b.coast -= d;
+          else if (b.type === 2 && w.enemies.length) {
             const target = w.enemies.reduce((p, q) =>
               dist(p, b) < dist(q, b) ? p : q,
             );
@@ -471,9 +526,30 @@ function make(sky) {
             }
           } else
             for (const e of w.enemies)
-              if (e.hp > 0 && dist(e, b) < (e.kind === 3 ? 44 : 20)) {
+              if (
+                e.hp > 0 &&
+                dist(e, b) <
+                  (e.kind === 3 ? 44 : 20) +
+                    (b.type === 0 || (b.type === 4 && sky)
+                      ? [0, 1, 4, 7][b.step ?? 0]
+                      : 0)
+              ) {
                 strike(w, sky, b, e);
-                if (b.type === 3) a.burst(b.x, b.y, trails[3], "", 16);
+                if (b.type === 3 || b.type === 2) {
+                  const radius =
+                    b.type === 3
+                      ? blastRadius(b.step ?? 0)
+                      : 16 + 6 * (b.step ?? 0);
+                  a.burst(
+                    b.x,
+                    b.y,
+                    trails[b.type],
+                    "",
+                    b.type === 3 ? 16 : 5,
+                    radius,
+                  );
+                  a.cue?.("boom");
+                }
                 dead = true;
                 a.burst(b.x, b.y, "#fff3b2", "", 3);
                 break;
@@ -502,7 +578,8 @@ function make(sky) {
             boss ? "+1000" : "",
             boss ? 34 : 10,
           );
-          a.sound(280, 0.055, 91);
+          if (boss) a.cue?.("boom");
+          else a.sound(280, 0.055, 91);
           w.loot.push({ x: e.x, y: e.y, n: boss ? 4 : 1 });
           if (w.loot.length > 24) w.loot.shift();
         }
@@ -671,44 +748,89 @@ function make(sky) {
         ship(c, w.x, w.y, 0.93, "#54ffe3");
       } else critter(c, w.x, w.y, 1, 1, t);
       for (const b of w.shots) {
-        if (rank(w, b.type) > 1) {
-          disk(
-            c,
-            trails[b.type ?? 0] + "66",
-            b.x,
-            b.y,
-            6 + Math.min(5, rank(w, b.type)),
-          );
-          line(c, "#fff8ac", 2, b.x, b.y, b.x - b.vx * 0.05, b.y - b.vy * 0.05);
+        const id = b.type ?? 0,
+          color = trails[id],
+          step = b.step ?? stage(rank(w, id));
+        c.save();
+        c.translate(b.x, b.y);
+        c.rotate(Math.atan2(b.vy, b.vx));
+        if (step) {
+          disk(c, color + "33", -4, 0, 13 + step * 3, 6 + step * 2);
+          line(c, color + "88", 4, 0, 0, -22 - step * 4, 0);
         }
-        const color = trails[b.type ?? 0],
-          tail = b.type === 4 ? 0.044 : 0.023;
-        if (b.type === 4 && sky) {
-          const x = b.x,
-            y = b.y;
+        if (id === 0) {
+          const len = 14 + step * 10;
+          line(c, color, 6 + step * 2, 0, 0, -len, 0);
+          line(c, "white", 2 + step, 0, 0, -len, 0);
+          if (step >= 2)
+            for (const sign of [-1, 1])
+              line(
+                c,
+                step === 3 ? "#fffcc4" : color,
+                step === 3 ? 3 : 2,
+                -5,
+                sign * step * 3,
+                -len + 6,
+                sign * step * 3,
+              );
+        } else if (id === 1) {
+          poly(c, color, 7, 0, -5, 4 + step, -11 - step * 3, 0, -5, -4 - step);
+          disk(c, "#fffbd6", 0, 0, 3, 2);
+        } else if (id === 2) {
+          poly(c, "#ff852b", -5, -4, -17 - step * 5, 0, -5, 4);
+          poly(c, "#ffeb98", -5, -2, -13 - step * 3, 0, -5, 2);
+          poly(c, color, 0, 0, -9, -7, -7, 0, -9, 7);
+          poly(c, "white", 10, 0, 3, -4, -6, -3, -6, 3, 3, 4);
+          disk(c, "#404a8c", 3, 0, 2);
+        } else if (id === 3) {
+          const r = 9 + step * 2;
+          disk(c, color + "55", 0, 0, r + 5);
+          disk(c, color, 0, 0, r);
+          disk(c, "#29153f", 0, 0, r - 3);
+          c.rotate(t * 5);
+          for (let i = 0; i < step; i++) {
+            c.rotate(TAU / step);
+            star(c, r + 2, 0, 4, "#ffebff");
+          }
+        } else if (sky) {
+          const bend = 4 + step * 2;
           for (const [col, width] of [
-            [color, 7],
+            [color, 6 + step],
             ["white", 2],
           ])
-            line(c, col, width, x, y, x + 5, y + 14, x - 5, y + 20, x, y + 38);
-          continue;
+            line(c, col, width, 0, 0, -13, bend, -20, -bend, -38 - step * 4, 0);
+          if (step >= 2)
+            for (const sign of [-1, 1])
+              line(
+                c,
+                color,
+                step,
+                -13,
+                0,
+                -24,
+                16 * sign,
+                -31,
+                11 * sign,
+                -42,
+                18 * sign,
+              );
+        } else {
+          for (let i = 0; i <= Math.min(2, step); i++) {
+            const x = -i * 7;
+            line(
+              c,
+              i ? color : "white",
+              3,
+              x - 5,
+              -6 - step,
+              x,
+              0,
+              x - 5,
+              6 + step,
+            );
+          }
         }
-        if (b.type === 3) {
-          disk(c, "#bc6aff60", b.x, b.y, 15);
-          disk(c, "#cf94ff", b.x, b.y, 10);
-          disk(c, "#271143", b.x, b.y, 7);
-          continue;
-        }
-        line(c, color, 7, b.x, b.y, b.x - b.vx * tail, b.y - b.vy * tail);
-        if (b.type === 2) {
-          c.save();
-          c.translate(b.x, b.y);
-          c.rotate(Math.atan2(b.vy, b.vx));
-          poly(c, "#ffb251", -7, -3, -18, 0, -7, 3);
-          poly(c, "white", 9, 0, -8, -6, -5, 0, -8, 6);
-          c.restore();
-        }
-        disk(c, "white", b.x, b.y, 3);
+        c.restore();
       }
       for (const b of w.hazards) {
         disk(c, "#ff3260", b.x, b.y, 7);

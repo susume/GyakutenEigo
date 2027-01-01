@@ -1,5 +1,5 @@
 // Cache only same-origin static code, never student responses or external games.
-const version = "gyakuten-arcade-13";
+const version = "gyakuten-arcade-14";
 const root = self.registration.scope;
 const shell = [
   "./",
@@ -9,6 +9,7 @@ const shell = [
   "library.js",
 
   "session.js",
+  "audio.js",
   "studio.js",
   "ring.js",
   "combat.js",
@@ -18,6 +19,7 @@ const shell = [
 const modules = ["grove", "fort", "bistro", "prism", "jet"].map(
   (id) => root + id + ".js",
 );
+const tracks = modules.map((url) => url.replace(/\.js$/, ".mp3"));
 self.oninstall = (e) =>
   e.waitUntil(
     (async () => {
@@ -46,13 +48,20 @@ self.onfetch = (e) => {
   url.search = "";
   if (
     e.request.method !== "GET" ||
-    (!shell.includes(url.href) && !modules.includes(url.href))
+    (!shell.includes(url.href) &&
+      !modules.includes(url.href) &&
+      !tracks.includes(url.href))
   )
     return;
   e.respondWith(
     (async () => {
       const cache = await caches.open(version);
-      return (await cache.match(url.href)) || fetch(e.request);
+      const saved = await cache.match(url.href);
+      if (saved) return saved;
+      const response = await fetch(e.request);
+      if (response.ok && tracks.includes(url.href))
+        await cache.put(url.href, response.clone()).catch(() => {});
+      return response;
     })(),
   );
 };

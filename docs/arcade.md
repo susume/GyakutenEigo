@@ -41,3 +41,9 @@ A knockout advances directly to the next fight. Each new fight starts with an em
 Each rival uses a special on their first hit and every third hit after that. Have 10 guard at impact to prevent the special, including guard earned from that drop. Attack damage beyond your guard still reduces HP. Their duration counts placed pieces, so holding, pausing and answering questions do not use up drops.
 
 Pepper hides the landing guide, Flash speeds up falling, Onyx hides Next and Blaze locks Hold for two drops each. Storm freezes rotation for one drop. Boulder raises one grey row with two adjacent gaps only when the top five rows are empty. This row stays on the board until cleared.
+
+### Weapon ranks and sound
+
+At two stars shots gain a bright trail. At three and five stars, Laser and Lightning cover a wider area, Dark Energy has a larger blast radius, and Spread Shot, Homing Missiles and Shockwave fire more projectiles. Side shots share a limited damage budget. Weapon choices show the next milestone. Losing a plane in Skywatch also reduces the firing pattern to the new rank.
+
+Each game streams its own original instrumental loop from the static site on first play with music enabled. After the download completes the service worker caches it for offline use. Music and SFX switches are independent and saved on the device. Pausing, opening the map or answering a question pauses the track. Gameplay continues if audio is unavailable.
