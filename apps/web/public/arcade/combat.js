@@ -64,20 +64,16 @@ function shoot(w, sky, angle) {
   const speed = [550, 490, 340, 415, sky ? 860 : 440][type];
   for (let i = 0; i < n; i++) {
     const offset = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+    // Preserve the inner fan when it grows. Only new pellets widen the arc.
+    const fan =
+      Math.sign(offset) * (0.28 + Math.max(0, Math.abs(offset) - 1) * 0.18);
     const r =
       angle +
       (ring
         ? (TAU * i) / n
-        : offset *
-          (type === 1
-            ? added
-              ? 0.21
-              : 0.28
-            : type === 2 && added
-              ? 0.48
-              : sky
-                ? 0.155
-                : 0.21));
+        : type === 1
+          ? fan
+          : offset * (type === 2 && added ? 0.48 : sky ? 0.155 : 0.21));
     const b = {
       x: w.x,
       y: w.y,
@@ -89,8 +85,10 @@ function shoot(w, sky, angle) {
     if (i > 0) {
       b.side = true;
       // Split a limited side-shot budget over the wider volley.
-      if (added)
-        b.share = (baseCount - 1 + Math.min(1, added * 0.25)) / (n - 1);
+      if (added) {
+        if (type === 1) b.share = i < baseCount ? 1 : 0.25;
+        else b.share = (baseCount - 1 + added * 0.25) / (n - 1);
+      }
       if (type === 2 && added) b.coast = 0.09;
     }
     w.shots.push(b);

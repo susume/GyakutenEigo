@@ -1,5 +1,5 @@
 // Cache only same-origin static code, never student responses or external games.
-const version = "gyakuten-arcade-14";
+const version = "gyakuten-arcade-15";
 const root = self.registration.scope;
 const shell = [
   "./",
@@ -31,6 +31,10 @@ self.oninstall = (e) =>
       for (const url of modules)
         if (await caches.match(url))
           await cache.add(new Request(url, { cache: "reload" }));
+      for (const url of tracks) {
+        const track = await caches.match(url);
+        if (track) await cache.put(url, track).catch(() => {});
+      }
       await self.skipWaiting();
     })(),
   );
