@@ -20,7 +20,7 @@ const road = [
   [580, 355],
   [720, 355],
 ];
-const pads = [
+const oldPads = [
   [103, 198],
   [113, 312],
   [282, 210],
@@ -30,6 +30,25 @@ const pads = [
   [656, 184],
   [655, 275],
 ];
+function position(gun, id) {
+  return gun.pos ?? oldPads[id];
+}
+export function buildable(w, x, y) {
+  if (x < 24 || x > 696 || y < 72 || y > 425 || (x > 658 && y > 290 && y < 418))
+    return false;
+  for (let i = 1; i < road.length; i++) {
+    const [ax, ay] = road[i - 1],
+      [bx, by] = road[i];
+    const dx = x - Math.max(Math.min(ax, bx), Math.min(Math.max(ax, bx), x));
+    const dy = y - Math.max(Math.min(ay, by), Math.min(Math.max(ay, by), y));
+    if (Math.hypot(dx, dy) < 55) return false;
+  }
+  return Object.entries(w.guns).every(([id, g]) => {
+    const [tx, ty] = position(g, id);
+    return Math.hypot(tx - x, ty - y) >= 52;
+  });
+}
+const benefits = ["Faster bolts", "Longer freeze", "Wider blast"];
 const route = road.map(([x, y], i) =>
   i ? Math.hypot(x - road[i - 1][0], y - road[i - 1][1]) : 0,
 );
@@ -55,7 +74,7 @@ function price(t) {
 export const fort = {
   title: "Orchard Guard",
   genre: "TOWER DEFENCE",
-  help: "Tap a numbered pad, then build a tower. Bolt fires fast, Frost slows, Flare splashes. Start the wave when ready. Protect the gate for 12 waves.",
+  help: "Choose a tower, then tap open grass. Tap a tower to view range, upgrade or sell. Bolt fires fast, Frost slows, Flare splashes. Start the wave when ready. Protect the gate for 12 waves.",
   start: () => ({
     score: 0,
     hp: 12,
@@ -63,15 +82,19 @@ export const fort = {
     gold: 125,
     units: [],
     guns: {},
-    pick: 0,
+    pick: null,
+    build: null,
     live: false,
     lasers: [],
     delay: 0,
-    hint: "Choose a pad and build your first tower",
+    hint: "Choose a tower, then tap open grass",
     fast: false,
   }),
   buttons: guns
-    .map((g, i) => ["Digit" + (i + 1), g + " " + cost[i]])
+    .map((g, i) => [
+      "Digit" + (i + 1),
+      (w) => (w.build === i ? "✓ " : "") + g + " " + cost[i],
+    ])
     .concat([
       [
         "KeyU",
@@ -84,7 +107,15 @@ export const fort = {
             : "Upgrade";
         },
       ],
-      ["KeyX", "Sell"],
+      [
+        "KeyX",
+        (w) =>
+          w.build != null
+            ? "Cancel"
+            : w.guns[w.pick]
+              ? "Sell " + Math.floor(w.guns[w.pick].paid * 0.7)
+              : "Sell",
+      ],
       [
         "Space",
         (w) => (w.live ? (w.fast ? "1× speed" : "2× speed") : "Start wave"),
@@ -95,18 +126,62 @@ export const fort = {
   action(w, k, a) {
     const t = w.guns[w.pick];
     if (Array.isArray(k)) {
-      const i = pads.findIndex(([x, y]) => Math.hypot(x - k[0], y - k[1]) < 43);
-      if (i >= 0) {
-        w.pick = i;
-        const selected = w.guns[i];
-        w.hint = selected
-          ? guns[selected.kind] +
-            " · Tier " +
-            selected.lv +
-            " · Sell for " +
-            Math.floor(selected.paid * 0.7)
-          : "Pad " + (i + 1) + " · Choose a tower";
+      const [x, y] = k.map(Math.round);
+      const hit = Object.entries(w.guns).find(([id, g]) => {
+        const [tx, ty] = position(g, id);
+        return Math.hypot(tx - x, ty - y) < 26;
+      });
+      if (hit) {
+        const [id, g] = hit;
+        w.pick = id;
+        w.build = null;
+        w.hint =
+          guns[g.kind] +
+          " · Tier " +
+          g.lv +
+          " · Range " +
+          reach(g) +
+          (g.lv < 4 ? " · Next: " + benefits[g.kind] + " + damage" : " · MAX");
+        return;
       }
+      const kind = w.build;
+      if (kind == null) {
+        w.hint = "Select a tower type below first";
+        return;
+      }
+      if (!buildable(w, x, y)) {
+        w.hint = "Leave space around the path, edges and other towers";
+        return;
+      }
+      if (w.gold < cost[kind]) {
+        w.hint = "Need more gold";
+        return;
+      }
+      let id = 0;
+      while (w.guns[id]) id++;
+      w.pick = String(id);
+      w.build = null;
+      w.guns[id] = {
+        kind,
+        pos: [x, y],
+        paid: cost[kind],
+        lv: 1,
+        cd: 0,
+        angle: 0,
+      };
+      w.gold -= cost[kind];
+      w.hint =
+        guns[kind] +
+        " ready · Upgrade for " +
+        benefits[kind].toLowerCase() +
+        " and damage";
+      a.burst(x, y, ink[kind]);
+      a.sound(280, 0.14, 970);
+      return;
+    }
+    if (k === "KeyX" && w.build != null) {
+      w.build = null;
+      w.hint = "Build cancelled";
       return;
     }
     if (k === "Space") {
@@ -147,20 +222,21 @@ export const fort = {
     } else {
       const kind = ["Digit1", "Digit2", "Digit3"].indexOf(k);
       if (kind < 0) return;
-      if (t) {
-        w.hint = "Pad occupied · Upgrade or sell";
-        return;
-      }
       if (cost[kind] > w.gold) {
         w.hint = "Need " + (cost[kind] - w.gold) + " more gold";
         return;
       }
-      w.gold -= cost[kind];
-      w.guns[w.pick] = { kind, paid: cost[kind], lv: 1, cd: 0, angle: 0 };
-      w.hint = "Tower ready · Start the wave or build more";
+      w.build = kind;
+      w.pick = null;
+      w.hint =
+        guns[kind] +
+        " · " +
+        ["Rapid fire", "Slows enemies", "Area damage"][kind] +
+        " · Tap open grass";
+      return;
     }
     a.sound(280, 0.14, 970);
-    a.burst(...pads[w.pick], "#fff287");
+    a.burst(...position(t, w.pick), "#fff287");
   },
   tick(w, a, d) {
     if (!w.live) return;
@@ -185,7 +261,7 @@ export const fort = {
     }
     for (const [slot, t] of Object.entries(w.guns)) {
       if ((t.cd -= d) > 0) continue;
-      const [x, y] = pads[slot];
+      const [x, y] = position(t, slot);
       let target;
       for (const u of w.units) {
         const [px, py] = at(u.d);
@@ -199,13 +275,17 @@ export const fort = {
       if (!target) continue;
       const [tx, ty] = at(target.d);
       t.angle = Math.atan2(ty - y, tx - x);
-      t.cd = [0.42, 0.72, 1.22][t.kind] * (1 - 0.07 * t.lv);
+      t.cd =
+        [0.42, 0.72, 1.22][t.kind] * (1 - (t.kind === 0 ? 0.12 : 0.07) * t.lv);
       w.lasers.push({ x, y, tx, ty, kind: t.kind, life: 0.16 });
       for (const u of w.units) {
-        if (u !== target && (t.kind !== 2 || Math.abs(u.d - target.d) > 77))
+        if (
+          u !== target &&
+          (t.kind !== 2 || Math.abs(u.d - target.d) > 60 + 17 * t.lv)
+        )
           continue;
         u.hp -= [4, 5, 11][t.kind] * t.lv;
-        if (t.kind === 1) u.slow = 2.6;
+        if (t.kind === 1) u.slow = 1.8 + 0.8 * t.lv;
       }
       a.sound(400, 0.045, 165);
     }
@@ -287,23 +367,32 @@ export const fort = {
     }
     rect(c, "#484365", 682, 314, 42, 80, 6);
     rect(c, "#ffd865", 690, 326, 28, 60, 5);
-    const [sx, sy] = pads[w.pick];
-    disk(c, "#b9faff33", sx, sy, w.guns[w.pick] ? reach(w.guns[w.pick]) : 144);
-    for (const [i, [x, y]] of pads.entries()) {
-      const gun = w.guns[i];
-      disk(c, "#21435b", x, y + 6, 32);
-      disk(c, i === w.pick ? "#fffbc1" : "#95dbb6", x, y, 32);
-      if (!gun) {
-        txt(c, "+" + (i + 1), x, y, 23, "#163e55");
-        continue;
-      }
-      disk(c, "#293359", x, y, 26);
-      const dx = Math.cos(gun.angle) * 34,
-        dy = Math.sin(gun.angle) * 34;
-      line(c, "#182445", 16, x, y, x + dx, y + dy);
-      line(c, ink[gun.kind], 9, x, y, x + dx, y + dy);
-      disk(c, ink[gun.kind], x, y, 18);
-      txt(c, gun.lv, x, y, 21, "#212448");
+    if (w.build != null) {
+      for (let y = 76; y <= 424; y += 16)
+        for (let x = 28; x <= 696; x += 16)
+          if (buildable(w, x, y)) disk(c, "#ffffffa6", x, y, 2);
+    }
+    const selected = w.guns[w.pick];
+    if (selected) {
+      const [sx, sy] = position(selected, w.pick);
+      disk(c, "#b9faff33", sx, sy, reach(selected));
+      c.beginPath();
+      c.arc(sx, sy, reach(selected), 0, TAU);
+      c.strokeStyle = "#e7fffeaa";
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    for (const [id, gun] of Object.entries(w.guns)) {
+      const [x, y] = position(gun, id);
+      disk(c, "#21435b", x, y + 4, 24);
+      disk(c, gun === selected ? "#fffbc1" : "#95dbb6", x, y, 24);
+      disk(c, "#293359", x, y, 21);
+      const dx = Math.cos(gun.angle) * 28,
+        dy = Math.sin(gun.angle) * 28;
+      line(c, "#182445", 14, x, y, x + dx, y + dy);
+      line(c, ink[gun.kind], 8, x, y, x + dx, y + dy);
+      disk(c, ink[gun.kind], x, y, 15);
+      txt(c, gun.lv, x, y, 18, "#212448");
     }
     for (const u of w.units) {
       const [x, y] = at(u.d);

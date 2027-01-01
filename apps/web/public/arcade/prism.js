@@ -1,38 +1,18 @@
 import { rect, line, txt, disk, star, colors, bg, poly } from "./studio.js";
-const W = 8,
-  H = 14,
+const W = 10,
+  H = 15,
   S = 30,
-  X = 240,
-  Y = 39;
+  X = 210,
+  Y = 15;
 function roll(w) {
-  const type = Math.floor(Math.random() * 4);
-  const shape = [
-    [
-      [0, 0],
-      [-1, 0],
-      [1, 0],
-    ],
-    [
-      [0, 0],
-      [0, 1],
-      [1, 0],
-    ],
-    [
-      [0, 0],
-      [1, 0],
-    ],
-    [
-      [0, 0],
-      [0, 1],
-      [1, 0],
-      [1, 1],
-    ],
-  ][type];
-  return shape.map(([x, y]) => [
-    x,
-    y,
-    1 + Math.floor(Math.random() * (w.level < 4 ? 4 : 5)),
-  ]);
+  // Start with pairs. Later bars add one gem but still only two colours per piece.
+  const first = 1 + Math.floor(Math.random() * 3);
+  const piece = [
+    [0, 0, first],
+    [1, 0, 1 + Math.floor(Math.random() * 3)],
+  ];
+  if (w.level >= 4 && Math.random() < 0.32) piece.push([-1, 0, first]);
+  return piece;
 }
 function fits(w, x, y, p = w.p) {
   return p.every(
@@ -78,7 +58,7 @@ export function clear(board) {
   return [...remove];
 }
 function push(w) {
-  w.x = 3;
+  w.x = 4;
   w.y = 0;
   w.timer = 0;
   w.p = w.next;
@@ -162,13 +142,23 @@ function gem(c, x, y, n, ghost = false) {
 export const prism = {
   title: "Prism Drop",
   genre: "FALLING GEMS",
-  help: "Connect four matching gems or fill a row. Cascades multiply your score. Arrows move, ↑ rotates, Space drops. Tap the board to rotate or move sideways.",
+  help: "Start with pairs in three colours. Connect four matching gems or fill a row. Cascades multiply your score. Arrows move, ↑ rotates, Space drops. Tap the board to rotate or move sideways.",
   buttons: [
     ["ArrowLeft", "◀"],
     ["ArrowUp", "Rotate"],
     ["ArrowRight", "▶"],
     ["Space", "Drop"],
   ],
+  restore(w) {
+    if (w.board.length !== 112) return;
+    const old = w.board;
+    w.board = Array(W * H).fill(0);
+    old.forEach((cell, i) => {
+      w.board[(1 + Math.floor(i / 8)) * W + 1 + (i % 8)] = cell;
+    });
+    w.x++;
+    w.y++;
+  },
   start() {
     const w = {
       score: 0,
@@ -193,6 +183,7 @@ export const prism = {
     " points",
   action(w, k, a) {
     if (Array.isArray(k)) {
+      if (k[0] < X || k[0] >= X + W * S) return;
       const dx = Math.floor((k[0] - X) / S) - w.x;
       if (!dx) k = "ArrowUp";
       else {
@@ -229,7 +220,7 @@ export const prism = {
       w.timer >
       (a.held.has("ArrowDown")
         ? 0.055
-        : Math.max(0.15, 0.75 - w.level * 0.048) * (w.slow ? 2 : 1))
+        : Math.max(0.36, 1.04 - w.level * 0.038) * (w.slow ? 2 : 1))
     ) {
       w.timer = 0;
       if (fits(w, w.x, w.y + 1)) w.y++;
