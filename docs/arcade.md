@@ -40,7 +40,7 @@ In Pudding Street, serve the next guest within five seconds to continue a combo.
 
 Skywatch starts with four aircraft and two stars per aircraft. Damage carries between waves. On losing an aircraft, all weapon ranks drop by one to a minimum of one, and Extra Shot, Rapid Fire and More Damage each lose one upgrade if available. After the last aircraft is lost, Continue requires three correct answers. Ordinary planes take at most three direct starter laser hits, fast planes two and heavy planes eight. A flagship arrives every third wave and tops out at 72 HP.
 
-Defeating a flagship clears hostile bullets and releases four pickups. Fly through them or let them home in automatically. Each drop contains a random weapon (duplicates gain a rank), four XP, a spare aircraft or shield, and a repair if damaged or a shield or points at full health. An extra aircraft is guaranteed on the last life, with a five-aircraft limit. Level-up questions wait until the pickups arrive.
+Defeating a flagship clears hostile bullets and releases five pickups. Fly through them or let them home in automatically. Each drop contains two distinct random weapons (owned weapons gain a rank), one bonus level without consuming XP, a spare aircraft or shield, and a repair if damaged or a shield or points at full health. An extra aircraft is guaranteed on the last life, with a five-aircraft limit. Level-up questions wait until the pickups arrive. If normal XP earned a level as well, each level grants its own quiz and weapon choice.
 
 ### Prism Drop
 

@@ -207,29 +207,34 @@ function losePlane(w) {
     w.lives +
     (w.lives === 1 ? " life left" : " lives left");
 }
-// The flagship's four pickups are independent of ordinary XP stars. Store
+// The flagship's five pickups are independent of ordinary XP stars. Store
 // the actual roll and flight progress so pausing or reloading never rerolls.
 const prizeArt = {
   life: ["1 UP", "#ff91b5", "Life +1"],
   repair: ["+ HP", "#7affb0", "Repair"],
   shield: ["◆", "#7feaff", "Shield"],
-  xp: ["★", "#ffdf66", "4 XP"],
+  level: ["+1", "#ffdf66", "Level +1"],
   points: ["+", "#ffb57a", "500 pts"],
 };
 function dropCargo(w, boss) {
-  const ids = [0, 1, 2, 3, 4],
-    missing = ids.filter((id) => !arsenal(w).includes(id));
-  const weapon = pick(missing.length && Math.random() < 0.7 ? missing : ids);
+  const ids = [0, 1, 2, 3, 4];
+  function rollWeapon() {
+    const missing = ids.filter((id) => !arsenal(w).includes(id));
+    const id = pick(missing.length && Math.random() < 0.7 ? missing : [...ids]);
+    ids.splice(ids.indexOf(id), 1);
+    return id;
+  }
   const life = w.lives < 5 && (w.lives <= 1 || Math.random() < 0.55);
   const types = [
     "weapon",
+    "weapon",
     life ? "life" : "shield",
     w.hp < 2 ? "repair" : life && Math.random() < 0.5 ? "shield" : "points",
-    "xp",
+    "level",
   ];
   w.cargo = types.map((kind, i) => ({
     kind,
-    ...(kind === "weapon" ? { weapon } : {}),
+    ...(kind === "weapon" ? { weapon: rollWeapon() } : {}),
     x: boss.x,
     y: boss.y,
     age: 0,
@@ -244,7 +249,7 @@ function flyCargo(w, a, d, equip) {
     item.age += d;
     if (item.age < 1.6 + item.slot * 0.36) {
       const k = 1 - Math.exp(-7 * d);
-      item.x += (165 + item.slot * 130 - item.x) * k;
+      item.x += (100 + item.slot * 130 - item.x) * k;
       item.y +=
         (140 +
           45 * item.age +
@@ -268,7 +273,7 @@ function flyCargo(w, a, d, equip) {
     if (item.kind === "repair") w.hp = Math.min(w.max, w.hp + 1);
     if (item.kind === "shield") w.shield = Math.max(8, w.shield);
     if (item.kind === "points") w.score += 500;
-    if (item.kind === "xp") w.xp += 4;
+    if (item.kind === "level") w.bonusLevel = true;
     const [, color, label] = prizeArt[item.kind];
     a.burst(w.x, w.y - 26, color, label, 9);
     a.sound(700 + item.slot * 130, 0.13, 1320);
@@ -357,6 +362,9 @@ function make(sky) {
       w.flash = 0;
     },
     restore(w) {
+      // An older save may still have the former XP pickup in flight.
+      if (sky && w.cargo)
+        for (const item of w.cargo) if (item.kind === "xp") item.kind = "level";
       if (!sky) enter(w);
       // Carry damage forward for aircraft from the old, higher HP curve.
       else
@@ -397,7 +405,7 @@ function make(sky) {
     title: sky ? "Skywatch 88" : "Glow Grove",
     genre: sky ? "VERTICAL SHOOTER" : "SURVIVAL",
     help: sky
-      ? "Weapons fire together. Drag or use arrows to fly. Pulse clears bullets. Four lives, two hits each. Losing a life costs one weapon rank. Every third wave, beat the boss for four automatic pickups including a random weapon."
+      ? "Weapons fire together. Drag or use arrows to fly. Pulse clears bullets. Four lives, two hits each. Losing a life costs one weapon rank. Every third wave, beat the boss for two different weapons and a bonus level, plus two support pickups."
       : "Weapons fire together. Each lost heart costs a rank. Hold or drag to travel. Use Map to find green springs and Zoom to see farther. Collect stars, fire Pulse and defeat each boss.",
     buttons: [
       ...(sky
@@ -792,8 +800,11 @@ function make(sky) {
         if (sky && l.y > 510) w.loot.splice(i, 1);
       }
       const need = xpNeeded(w.level);
-      if (!w.cargo && w.xp >= need) {
-        w.xp -= need;
+      // Settle any normally earned level first so changing the XP threshold
+      // cannot swallow a level. Each level gets its own quiz and choice.
+      if (!w.cargo && (w.xp >= need || w.bonusLevel)) {
+        if (w.xp >= need) w.xp -= need;
+        else delete w.bonusLevel;
         w.level++;
         w.offer = draft(w);
         w.gate = levelGate(w);

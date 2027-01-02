@@ -75,12 +75,13 @@ test("Last-life flagship loot survives a reload, awards once and precedes the qu
   const w = winBoss();
   assert.deepEqual(
     w.cargo.map((x) => x.kind),
-    ["weapon", "life", "repair", "xp"],
+    ["weapon", "weapon", "life", "repair", "level"],
   );
   assert.equal(w.hazards.length, 0);
   assert.equal(w.xp, 6);
   assert.ok(!w.gate);
-  const id = w.cargo[0].weapon;
+  const ids = w.cargo.slice(0, 2).map((item) => item.weapon);
+  assert.notEqual(ids[0], ids[1]);
   for (let i = 0; i < 100; i++) tick(w);
   const save = JSON.parse(JSON.stringify(w));
   jet.restore(save);
@@ -88,24 +89,27 @@ test("Last-life flagship loot survives a reload, awards once and precedes the qu
   collect(save);
   assert.equal(save.level, 5);
   assert.ok(save.gate.levelQuiz);
-  assert.equal(save.xp, 0);
+  assert.equal(save.xp, 6);
   assert.equal(save.lives, 2);
   assert.equal(save.hp, 2);
-  assert.ok(save.loadout.includes(id));
-  assert.equal(save.ranks[id], id === 0 ? 2 : 1);
+  for (const id of ids) {
+    assert.ok(save.loadout.includes(id));
+    assert.equal(save.ranks[id], id === 0 ? 2 : 1);
+  }
   const done = structuredClone(save);
   tick(save);
   assert.deepEqual(save, done);
 });
-test("A full rack earns one upgrade, full health and lives yield a shield and points", () => {
+test("A full rack earns two upgrades, full health and lives yield a shield and points", () => {
   const w = winBoss({ loadout: [0, 1, 2, 3, 4], lives: 5, hp: 2 });
   const weapon = w.cargo[0].weapon;
   assert.deepEqual(
     w.cargo.map((x) => x.kind),
-    ["weapon", "shield", "points", "xp"],
+    ["weapon", "weapon", "shield", "points", "level"],
   );
   collect(w);
   assert.equal(w.ranks[weapon], 2);
+  assert.equal(w.ranks.filter((n) => n === 2).length, 2);
   assert.equal(w.loadout.length, 5);
   assert.equal(w.lives, 5);
   assert.equal(w.score, 1500);
@@ -113,15 +117,51 @@ test("A full rack earns one upgrade, full health and lives yield a shield and po
 });
 test("Saved mid-collection rewards cannot grant a duplicate weapon", () => {
   const w = winBoss();
-  w.x = 165;
+  w.x = 100;
   w.y = 165;
   for (let i = 0; i < 85; i++) tick(w);
-  assert.equal(w.cargo.length, 3);
-  const rack = structuredClone(w.loadout),
-    ranks = structuredClone(w.ranks);
+  assert.equal(w.cargo.length, 4);
+  const first = w.weapon,
+    rank = w.ranks[first],
+    second = w.cargo[0].weapon;
   const saved = structuredClone(w);
   jet.restore(saved);
   collect(saved);
-  assert.deepEqual(saved.loadout, rack);
-  assert.deepEqual(saved.ranks, ranks);
+  assert.equal(saved.ranks[first], rank);
+  assert.ok(saved.loadout.includes(second));
+});
+test("A bonus level stacks with a natural level across a saved quiz", () => {
+  const w = winBoss({ xp: 7 });
+  collect(w);
+  assert.equal(w.level, 5);
+  assert.equal(w.xp, 2);
+  assert.equal(w.gate.options.length, 3);
+  const saved = structuredClone(w);
+  jet.restore(saved);
+  jet.chooseWeapon(saved, 0);
+  saved.gate = null;
+  tick(saved);
+  assert.equal(saved.level, 6);
+  assert.equal(saved.xp, 2);
+  assert.ok(saved.gate.levelQuiz);
+  assert.equal(saved.gate.options.length, 3);
+  jet.chooseWeapon(saved, 2);
+  saved.gate = null;
+  tick(saved);
+  assert.equal(saved.level, 6);
+  assert.ok(!saved.gate && !saved.bonusLevel);
+});
+test("Collecting the level token first waits for the other four pickups", () => {
+  const w = winBoss({ level: 15, xp: 0 });
+  w.x = 620;
+  w.y = 165;
+  for (let i = 0; i < 85; i++) tick(w);
+  assert.ok(w.bonusLevel && !w.gate);
+  assert.equal(w.cargo.length, 4);
+  const saved = structuredClone(w);
+  jet.restore(saved);
+  collect(saved);
+  assert.equal(saved.level, 16);
+  assert.equal(saved.xp, 5);
+  assert.ok(saved.gate.levelQuiz);
 });
