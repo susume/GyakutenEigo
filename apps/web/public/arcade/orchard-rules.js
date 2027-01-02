@@ -2,47 +2,47 @@
 // of the save format. The first three towers and first four foes are original.
 export const towers = [
   {
-    name: "Bolt",
+    name: "Zap",
     cost: 45,
     color: "#ffe26a",
     job: "Fast shots • air + ground",
     range: 141,
     damage: 5,
     period: 0.35,
-    paths: ["Rapid", "Skyshot"],
+    paths: ["Rapid", "Anti-air"],
     tips: ["Faster fire", "Double air damage, longer range"],
   },
   {
-    name: "Frost",
+    name: "Ice",
     cost: 55,
     color: "#6ceaff",
     job: "Slow • air + ground",
     range: 138,
     damage: 5,
     period: 0.78,
-    paths: ["Blizzard", "Brittle"],
+    paths: ["Freeze", "Weaken"],
     tips: ["Chill nearby targets", "Strip armour & amplify hits"],
   },
   {
-    name: "Flare",
+    name: "Fire",
     cost: 75,
     color: "#ff9471",
     job: "Splash • ground",
     range: 136,
     damage: 14,
     period: 1.12,
-    paths: ["Blast", "Inferno"],
+    paths: ["Blast", "Burn"],
     tips: ["Wider explosions", "Extra burn damage"],
   },
   {
-    name: "Rail",
+    name: "Sniper",
     cost: 85,
     color: "#dca0ff",
     job: "Pierce • air + ground",
     range: 187,
     damage: 33,
     period: 1.58,
-    paths: ["Hunter", "Breaker"],
+    paths: ["Boss hit", "Stun"],
     tips: ["Bonus against bosses", "Shatter shields & stun"],
   },
 ];
@@ -90,7 +90,7 @@ export const waves = [
       [0, 5, 0.94],
       [1, 3, 0.82],
     ],
-    tip: "Bolt covers several bends from the centre.",
+    tip: "Zap covers several bends from the centre.",
   },
   {
     hp: 26,
@@ -100,7 +100,7 @@ export const waves = [
       [7, 9, 0.29],
       [1, 2, 0.68],
     ],
-    tip: "Flare splashes groups of small enemies.",
+    tip: "Fire splashes groups of small enemies.",
   },
   {
     hp: 31,
@@ -111,7 +111,7 @@ export const waves = [
       [2, 2, 1.1],
       [3, 1, 1],
     ],
-    tip: "Rail ignores armour. A boss costs 5 hearts.",
+    tip: "Sniper ignores armour. A boss costs 5 hearts.",
   },
   {
     hp: 42,
@@ -121,7 +121,7 @@ export const waves = [
       [5, 4, 1.1],
       [0, 4, 0.75],
     ],
-    tip: "Flyers take the dotted shortcut. Flare cannot hit them.",
+    tip: "Flyers take the dotted shortcut. Fire cannot hit them.",
   },
   {
     hp: 51,
@@ -145,7 +145,7 @@ export const waves = [
       [3, 1, 0.9],
       [4, 1, 0.8],
     ],
-    tip: "Breaker takes down shields in one shot.",
+    tip: "Stun takes down shields in one shot.",
   },
   {
     hp: 70,
@@ -155,7 +155,7 @@ export const waves = [
       [7, 12, 0.26],
       [5, 4, 0.9],
     ],
-    tip: "Skyshot targets flying enemies first.",
+    tip: "Anti-air targets flying enemies first.",
   },
   {
     hp: 82,
@@ -166,7 +166,7 @@ export const waves = [
       [4, 2, 1.2],
       [1, 8, 0.45],
     ],
-    tip: "Brittle removes armour while the target is marked.",
+    tip: "Weaken removes armour while the target is marked.",
   },
   {
     hp: 94,
@@ -179,7 +179,7 @@ export const waves = [
       [2, 3, 0.85],
       [3, 1, 1],
     ],
-    tip: "Set a Hunter to Strong for the two bosses.",
+    tip: "Set a boss sniper to Strong for the two bosses.",
   },
   {
     hp: 109,
@@ -190,7 +190,7 @@ export const waves = [
       [4, 2, 1],
       [1, 8, 0.43],
     ],
-    tip: "Blizzard keeps swarms inside a Flare blast.",
+    tip: "Freeze keeps swarms inside a Fire blast.",
   },
   {
     hp: 122,
@@ -226,6 +226,7 @@ export const prices = [0, 48, 70, 90];
 export const refund = (t) => Math.floor(t.paid * 0.7);
 export const rush = (w) =>
   w.live || !w.timer ? 0 : Math.ceil((8 * w.timer) / prepTime);
+export const fieldHeight = 684;
 export const road = [
   [0, 115],
   [202, 115],
@@ -234,14 +235,16 @@ export const road = [
   [369, 120],
   [580, 120],
   [580, 355],
-  [720, 355],
+  [650, 355],
+  [650, 535],
+  [0, 535],
 ];
 export const sky = [
   [0, 115],
   [202, 115],
   [490, 257],
-  [580, 355],
-  [720, 355],
+  [368, 535],
+  [0, 535],
 ];
 const oldPads = [
   [103, 198],
@@ -277,7 +280,13 @@ export function at(u) {
   return path[Math.min(path.length - 1, Math.floor(u.d))];
 }
 export function buildable(w, x, y) {
-  if (x < 24 || x > 696 || y < 72 || y > 425 || (x > 658 && y > 290 && y < 418))
+  if (
+    x < 24 ||
+    x > 696 ||
+    y < 72 ||
+    y > fieldHeight - 55 ||
+    (x < 65 && y > 449 && y < 600)
+  )
     return false;
   for (let i = 1; i < road.length; i++) {
     const [ax, ay] = road[i - 1],

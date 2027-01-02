@@ -1,4 +1,5 @@
 import {
+  fieldHeight,
   towers,
   enemies,
   plan,
@@ -25,6 +26,7 @@ export { buildable } from "./orchard-rules.js";
 
 function start() {
   return {
+    mapVersion: 2,
     score: 0,
     hp: 12,
     wave: 1,
@@ -64,7 +66,15 @@ function restore(w) {
   for (const id in w.guns) {
     const g = w.guns[id];
     g.pos ??= position(g, id);
+    // The old road ended at the right edge. Move only towers on the new
+    // return bend to the open bank directly below it, retaining spacing.
+    if (!w.mapVersion && g.pos[0] > 595 && g.pos[1] >= 410)
+      g.pos = [g.pos[0], g.pos[1] + 190];
     if (g.lv > 1) g.branch ??= 0;
+  }
+  if (!w.mapVersion) {
+    w.hint = "The gate is now at the bottom left.";
+    w.mapVersion = 2;
   }
 }
 function spend(w, n) {
@@ -393,9 +403,10 @@ function tick(w, a, d) {
 }
 const selected = (w) => w.guns[w.pick];
 export const fort = {
+  height: fieldHeight,
   title: "Orchard Guard",
   genre: "TOWER DEFENCE",
-  help: "Choose a tower and place it on grass. Defend 12 waves or try Endless. Start early for up to 8 gold. A perfect wave adds 6. Flyers follow the dotted shortcut. Select a tower to choose an upgrade path, aim or sell for 70%.",
+  help: "Choose a tower icon and place it on grass. Guard the bottom-left gate. Defend 12 waves or try Endless. Start early for up to 8 gold. A perfect wave adds 6. Flyers follow the dotted shortcut. Select a tower to choose an upgrade path, aim or sell for 70%.",
   start,
   restore,
   action,
