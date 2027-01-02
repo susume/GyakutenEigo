@@ -826,7 +826,7 @@ body.playing:has(#demo-clock:not([hidden])) .solo {
 }
 
 .solo.orchard {
-  width: min(97vw, 1000px, calc((100dvh - 340px) * 1.5));
+  width: min(97vw, 785px, max(490px, calc((100dvh - 379px) * 1.0526)));
 }
 .orchard-info {
   margin-top: 6px;
@@ -894,33 +894,89 @@ body.playing:has(#demo-clock:not([hidden])) .solo {
     min-height: 42px;
   }
 }
-@media (max-height: 520px) and (min-width: 640px) and (orientation: landscape) {
+.orchard .solo-pad button:nth-child(-n + 4) {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0;
+}
+.orchard .solo-pad canvas {
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+}
+.orchard .solo-pad button[aria-pressed="true"] {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+}
+@media (min-width: 880px),
+  (min-width: 640px) and (orientation: landscape) and (max-height: 740px) {
   body.playing:has(#demo-clock) .solo.orchard,
   .solo.orchard {
-    width: 97vw;
+    --board: min(
+      61vw,
+      calc(97vw - 354px),
+      calc((100dvh - 98px) * 1.0526),
+      920px
+    );
+    width: min(97vw, calc(var(--board) + 468px));
     max-width: none;
     display: grid;
-    grid-template-columns: minmax(0, min(56vw, calc((100dvh - 76px) * 1.5))) 1fr;
-    gap: 4px 8px;
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-columns: var(--board) minmax(0, 1fr);
+    gap: 8px 16px;
+    grid-template-rows: auto auto auto 1fr;
   }
   .orchard nav {
     grid-column: 1/-1;
   }
-  .orchard canvas {
+  .orchard > canvas {
     grid-row: 2/5;
   }
   .orchard .solo-pad {
     align-content: start;
   }
   .orchard .solo-pad button {
+    font-size: 14px;
+    padding: 12px 1px;
+  }
+  .orchard-info {
+    font-size: 15px;
+    margin: 0;
+    padding: 12px;
+    min-height: 134px;
+  }
+  .orchard-info strong {
+    display: block;
+    margin-bottom: 8px;
+  }
+  .orchard > small {
+    font-size: 13px;
+  }
+}
+@media (max-height: 520px) and (min-width: 640px) and (orientation: landscape) {
+  body.playing:has(#demo-clock) .solo.orchard,
+  .solo.orchard {
+    --board: min(49vw, calc((100dvh - 75px) * 1.0526));
+    gap: 4px 8px;
+  }
+  .orchard .solo-pad button,
+  .orchard .solo-pad button:nth-child(-n + 4) {
     font-size: 12px;
-    padding: 7px 1px;
+    padding: 5px 0;
+  }
+  .orchard .solo-pad canvas {
+    width: 24px;
+    height: 24px;
   }
   .orchard-info {
     font-size: 12px;
-    margin: 0;
+    min-height: 68px;
     padding: 5px;
+  }
+  .orchard-info strong {
+    margin: 0;
   }
   .orchard > small {
     font-size: 11px;

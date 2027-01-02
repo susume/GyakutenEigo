@@ -218,8 +218,9 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       state.correct +
       " correct";
     game.buttons.forEach(([key, label], i) => {
-      pad.children[i].textContent =
-        typeof label === "function" ? label(w) : label;
+      const text = typeof label === "function" ? label(w) : label;
+      if (pad.children[i].textContent !== text)
+        pad.children[i].textContent = text;
     });
     game.controls?.(w, pad, info);
   }
@@ -484,7 +485,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       grove:
         "ドラッグで移動し、星を集めてボスを倒そう。武器は自動で発射。レベルアップ時に英語の問題に正解して武器を選ぼう。",
       jet: "ドラッグか矢印キーで移動。パルスで敵の弾を消せるよ。レベルアップ時に英語の問題に正解して武器を選ぼう。",
-      fort: "タワーを選び、草地を２回タップして設置。タワーをタップして強化。次の攻撃を早めると最大８ゴールド獲得！",
+      fort: "左下の門を守ろう！アイコンを選び、草地を２回タップして設置。タワーをタップして強化。次の攻撃を早めると最大８ゴールド獲得！",
       bistro:
         "お客さんを選び、注文の順に料理を出そう。補充のクイズに正解すると全品が1つずつ増えるよ。",
       prism:

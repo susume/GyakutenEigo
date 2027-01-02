@@ -1,5 +1,6 @@
 import { rect, disk, line, poly, txt, critter, TAU, star } from "./studio.js";
 import {
+  fieldHeight,
   plan,
   towers,
   enemies,
@@ -20,19 +21,19 @@ function field() {
   if (scenery) return scenery;
   scenery = document.createElement("canvas");
   scenery.width = 1080;
-  scenery.height = 720;
+  scenery.height = fieldHeight * 1.5;
   const c = scenery.getContext("2d");
   c.scale(1.5, 1.5);
-  rect(c, "#92d872", 0, 0, 720, 480);
-  for (let i = 0; i < 720; i += 60) rect(c, "#ffffff11", i, 0, 30, 480);
-  for (let i = 0; i < 173; i++) {
+  rect(c, "#92d872", 0, 0, 720, fieldHeight);
+  for (let i = 0; i < 720; i += 60) rect(c, "#ffffff11", i, 0, 30, fieldHeight);
+  for (let i = 0; i < 245; i++) {
     const x = (i * 137) % 720,
-      y = ((i * i * 13) % 413) + 39;
+      y = ((i * i * 13) % (fieldHeight - 67)) + 39;
     line(c, "#69bf67", 3, x - 3, y - 4, x, y, x + 3, y - 6);
     if (i % 4 === 0) disk(c, i % 8 ? "#fff7bc" : "#ffad91", x + 5, y - 6, 3);
   }
   for (let x = 0; x <= 730; x += 39)
-    for (const y of [35, 467]) {
+    for (const y of [35, fieldHeight - 13]) {
       disk(c, "#37845e", x, y + 5, 27);
       disk(c, "#49ad66", x, y, 25);
       disk(c, "#72c958", x - 3, y - 6, 18);
@@ -55,6 +56,8 @@ function field() {
       line(c, "#e7b671", 6, j - 5, -9, j + 4, 0, j - 5, 9);
     c.restore();
   }
+  c.save();
+  c.translate(-668, 180);
   rect(c, "#824855", 664, 307, 56, 86, 8);
   rect(c, "#ffe7b0", 667, 311, 53, 75, 6);
   rect(c, "#503047", 677, 338, 32, 48, 13);
@@ -63,6 +66,7 @@ function field() {
   poly(c, "#ff6852", 650, 314, 694, 271, 738, 314);
   disk(c, "#fff3bd", 694, 302, 12);
   txt(c, "♥", 694, 303, 17, "#cf3e49");
+  c.restore();
   return scenery;
 }
 function ring(c, x, y, r, color, selected) {
@@ -90,28 +94,43 @@ function tower(c, g, x, y) {
   disk(c, ink, x, y - 2, 16);
   c.save();
   c.translate(x, y - 2);
-  if (g.kind === 0) poly(c, col, 6, -14, -11, 1, -2, 1, -6, 14, 11, -3, 2, -3);
-  if (g.kind === 1)
-    for (let i = 0; i < 6; i++) {
-      c.rotate(TAU / 6);
-      line(c, col, 3, 0, 0, 0, 12);
-      line(c, col, 2, -4, 9, 0, 6, 4, 9);
-    }
-  if (g.kind === 2) {
-    poly(c, col, -10, 4, -7, -7, -3, -2, 1, -14, 10, 2, 7, 10, -6, 10);
-    disk(c, "#fff48d", 0, 5, 5);
-  }
-  if (g.kind === 3) {
-    ring(c, 0, 0, 8, col, true);
-    line(c, col, 2, -13, 0, 13, 0);
-    line(c, col, 2, 0, -13, 0, 13);
-  }
+  symbol(c, g.kind);
   c.restore();
   for (let j = 0; j < g.lv; j++) {
     const px = x + (j - (g.lv - 1) / 2) * 10;
     disk(c, ink, px, y + 22, 6);
     star(c, px, y + 22, 5, g.branch ? "#75fafa" : "#ffdb60");
   }
+}
+function symbol(c, kind) {
+  const col = towers[kind].color;
+  if (kind === 0) poly(c, col, 6, -14, -11, 1, -2, 1, -6, 14, 11, -3, 2, -3);
+  if (kind === 1)
+    for (let i = 0; i < 6; i++) {
+      c.rotate(TAU / 6);
+      line(c, col, 3, 0, 0, 0, 12);
+      line(c, col, 2, -4, 9, 0, 6, 4, 9);
+    }
+  if (kind === 2) {
+    poly(c, col, -10, 4, -7, -7, -3, -2, 1, -14, 10, 2, 7, 10, -6, 10);
+    disk(c, "#fff48d", 0, 5, 5);
+  }
+  if (kind === 3) {
+    ring(c, 0, 0, 8, col, true);
+    line(c, col, 2, -13, 0, 13, 0);
+    line(c, col, 2, 0, -13, 0, 13);
+  }
+}
+function badge(kind) {
+  const icon = document.createElement("canvas");
+  icon.width = icon.height = 76;
+  icon.setAttribute("aria-hidden", "true");
+  const c = icon.getContext("2d");
+  c.translate(38, 38);
+  c.scale(2, 2);
+  disk(c, ink, 0, 0, 19);
+  symbol(c, kind);
+  return icon;
 }
 function foe(c, u, time) {
   const [x, y] = at(u),
@@ -173,7 +192,7 @@ function foe(c, u, time) {
     );
 }
 export function paint(c, w, time) {
-  c.drawImage(field(), 0, 0, 720, 480);
+  c.drawImage(field(), 0, 0, 720, fieldHeight);
   if (plan(w).groups.some((g) => g[0] === 5)) {
     c.save();
     c.setLineDash([4, 12]);
@@ -225,8 +244,8 @@ export function paint(c, w, time) {
     22,
     "#8cf3dd",
   );
-  rect(c, ink, 0, 449, 720, 31);
-  txt(c, w.hint, 360, 465, 19);
+  rect(c, ink, 0, fieldHeight - 31, 720, 31);
+  txt(c, w.hint, 360, fieldHeight - 15, 19);
 }
 export function hover(w, pt, device) {
   if (w.build == null) return false;
@@ -280,6 +299,7 @@ export function controls(w, pad, info) {
     "  ·  " +
     Array.from(counts, ([i, n]) => n + " " + enemies[i].name).join("  ·  ");
   for (let i = 0; i < 4; i++) {
+    if (!b[i].firstElementChild) b[i].prepend(badge(i));
     b[i].style.setProperty("--tone", towers[i].color);
     b[i].setAttribute("aria-pressed", w.build === i);
     b[i].title = towers[i].job;
@@ -298,7 +318,9 @@ export function controls(w, pad, info) {
     const g = t || { kind: w.build, lv: 1 },
       type = towers[g.kind];
     note =
-      (t && t.lv > 1 ? type.paths[t.branch] + " ★" + t.lv : type.name) +
+      (t && t.lv > 1
+        ? type.name + " · " + type.paths[t.branch] + " ★" + t.lv
+        : type.name) +
       "  ·  " +
       type.job +
       "  ·  " +

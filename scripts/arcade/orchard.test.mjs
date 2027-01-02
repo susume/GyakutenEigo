@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fort } from "../../apps/web/public/arcade/fort.js";
 import {
+  buildable,
   ground,
   flight,
   health,
@@ -75,7 +76,7 @@ test("Flyers skip the bends, ignore ground splash and cost two hearts", () => {
   assert.equal(w.perfect, 0);
   assert.equal(w.gold, 50 + 42);
 });
-test("Breaker strips shields, stuns and resumes legacy saves without saving projectiles", () => {
+test("Sniper strips shields, stuns and resumes legacy saves without saving projectiles", () => {
   const w = fort.start();
   w.guns[2] = { kind: 3, paid: 133, branch: 1, lv: 2, cd: 0 };
   w.units.push({ kind: 6, d: 300, hp: 90, max: 90, shield: 80 });
@@ -91,7 +92,7 @@ test("Breaker strips shields, stuns and resumes legacy saves without saving proj
   assert.ok(w.lasers.length);
   assert.equal(JSON.parse(JSON.stringify(w)).lasers, undefined);
 });
-test("Support aim picks a healer and Brittle helps Bolt penetrate armour", () => {
+test("Support aim picks a healer and Weaken helps Zap penetrate armour", () => {
   const w = fort.start();
   w.gold = 300;
   play(
@@ -161,4 +162,31 @@ test("Classic can be won from starting funds, Endless continues with rising heal
     }
   }
   assert.ok(health({ wave: 1, mode: 1 }) > health({ wave: 1 }));
+});
+test("The return lane has room for towers on both banks and ends at the same gate as flyers", () => {
+  const w = fort.start();
+  assert.equal(fort.height, 684);
+  assert.deepEqual(ground.at(-1), [1, 535]);
+  assert.deepEqual(flight.at(-1), ground.at(-1));
+  assert.ok(!buildable(w, 348, 535));
+  assert.ok(!buildable(w, 650, 438));
+  assert.ok(!buildable(w, 30, 463));
+  play(w, "Digit1", [348, 445], "Digit2", [348, 605], "Space");
+  assert.equal(w.gold, 25);
+  w.left = 0;
+  w.units = [{ kind: 0, hp: 48, max: 48, d: ground.length - 348 }];
+  fort.tick(w, api, 0.01);
+  assert.equal(w.lasers.length, 2);
+});
+test("Only old towers crossing the new bend move and keep their investments", () => {
+  const w = fort.start();
+  delete w.mapVersion;
+  const gun = { kind: 1, lv: 3, paid: 173, branch: 1, priority: 2, cd: 0 };
+  w.guns = { 0: { ...gun, pos: [651, 420] }, 1: { ...gun, pos: [570, 420] } };
+  fort.restore(w);
+  fort.restore(w);
+  assert.deepEqual(w.guns[0], { ...gun, pos: [651, 610] });
+  assert.deepEqual(w.guns[1], { ...gun, pos: [570, 420] });
+  for (const g of Object.values(w.guns))
+    assert.ok(buildable(fort.start(), ...g.pos));
 });
