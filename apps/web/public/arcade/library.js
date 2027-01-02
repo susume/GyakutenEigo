@@ -1,7 +1,7 @@
 // Save slots are append-only. Keep previews independent of each game's engine.
 export const catalog = [
   ["grove", "Glow Grove", "Survive the swarm", "Gather shards & evolve"],
-  ["fort", "Orchard Guard", "Tower defence", "Build a defence for 12 waves"],
+  ["fort", "Orchard Guard", "Tower defence", "12 waves or Endless"],
   ["bistro", "Pudding Street", "Café management", "Run a ten-day café"],
   ["prism", "Prism Drop", "Puzzle fighter", "Clear rows & knock out rivals"],
   ["jet", "Skywatch 88", "Arcade shooter", "Battle waves of airships"],

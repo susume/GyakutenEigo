@@ -172,6 +172,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   const pad = make(root, "div", "", "solo-pad"),
     overlay = make(root, "div", "", "solo-modal");
   const status = make(root, "small");
+  const info = game.panel?.(root, pad);
   function draw(dt = 0) {
     c.save();
     if (shake > 0) {
@@ -220,6 +221,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       pad.children[i].textContent =
         typeof label === "function" ? label(w) : label;
     });
+    game.controls?.(w, pad, info);
   }
   function stop() {
     audio.pause();
@@ -388,10 +390,19 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     if (paused) return;
     canvas.setPointerCapture(e.pointerId);
     target = point(e);
+    if (game.hover?.(w, target, e.pointerType)) {
+      refresh();
+      return;
+    }
     action(target);
   });
   listen(canvas, "pointermove", (e) => {
+    if (!paused && e.pointerType === "mouse")
+      game.hover?.(w, point(e), "mouse");
     if (canvas.hasPointerCapture(e.pointerId)) target = point(e);
+  });
+  listen(canvas, "pointerleave", (e) => {
+    if (e.pointerType === "mouse") game.hover?.(w, null, "mouse");
   });
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
     listen(canvas, name, () => {
@@ -473,7 +484,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       grove:
         "ドラッグで移動し、星を集めてボスを倒そう。武器は自動で発射。レベルアップ時に英語の問題に正解して武器を選ぼう。",
       jet: "ドラッグか矢印キーで移動。パルスで敵の弾を消せるよ。レベルアップ時に英語の問題に正解して武器を選ぼう。",
-      fort: "タワーを選び、道の外の草地に置こう。置いたタワーをタップして強化。12回の攻撃から門を守ろう。",
+      fort: "タワーを選び、草地を２回タップして設置。タワーをタップして強化。次の攻撃を早めると最大８ゴールド獲得！",
       bistro:
         "お客さんを選び、注文の順に料理を出そう。補充のクイズに正解すると全品が1つずつ増えるよ。",
       prism:

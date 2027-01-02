@@ -68,7 +68,7 @@ test("Defend a wave and advance without a quiz", () => {
   const w = fort.start();
   for (const input of ["Digit1", [282, 210], "Digit2", [100, 200], "Space"])
     fort.action(w, input, api);
-  for (let i = 0; i < 90 * 45 && !w.gate && !w.over; i++)
+  for (let i = 0; i < 90 * 45 && w.live && !w.gate && !w.over; i++)
     fort.tick(w, api, 1 / 90);
   assert.ok(!w.gate);
   assert.equal(w.wave, 2);
