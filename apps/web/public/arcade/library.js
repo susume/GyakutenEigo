@@ -49,3 +49,18 @@ export function resumeWorld(state, world) {
   state.played = world.played;
   return true;
 }
+
+// Large volleys can exceed the API's 32,000-character save limit. Keep the
+// full device save and drop only in-flight player shots from oversized syncs.
+export function cloudSnapshot(state, writer) {
+  const json = JSON.stringify({ ...state, writer }, (_, v) =>
+    typeof v === "number" && !Number.isInteger(v)
+      ? Math.round(v * 1000) / 1000
+      : v,
+  );
+  const copy = JSON.parse(json);
+  if (json.length > 32000) {
+    for (const game of copy.games) if (game?.shots) game.shots = [];
+  }
+  return copy;
+}

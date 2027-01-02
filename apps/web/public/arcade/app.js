@@ -5,6 +5,7 @@ const demo = new URLSearchParams(location.search).get("demo") === "1";
 
 import {
   catalog,
+  cloudSnapshot,
   emptyGames,
   mastered,
   modeFor,
@@ -120,13 +121,7 @@ async function sync() {
     const data = await request({
       alias,
       revision,
-      state: JSON.parse(
-        JSON.stringify({ ...state, writer }, (k, v) =>
-          typeof v === "number" && !Number.isInteger(v)
-            ? Math.round(v * 1000) / 1000
-            : v,
-        ),
-      ),
+      state: cloudSnapshot(state, writer),
     });
     revision = data.revision;
     dirty = sent !== version;
@@ -235,7 +230,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-16";
+const cacheName = "gyakuten-arcade-17";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -325,7 +320,7 @@ function showLibrary() {
     "p",
     "Master each item with " +
       modeFor(unit).repeats +
-      " correct answers in a row. Glow Grove and Skywatch 88 pause at level-up. Other games pause every 45 seconds of play.",
+      " correct answers in a row. Glow Grove and Skywatch 88 pause at level-up. Other games pause every 45 seconds of play. Café restocks also require an answer.",
   );
   const featured = add(main, "div", "", "featured");
   games.forEach((g, i) => {

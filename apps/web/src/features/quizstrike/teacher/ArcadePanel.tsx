@@ -105,7 +105,8 @@ export default function ArcadePanel({
       <p>
         Choose a text study set. Students can switch games. Glow Grove and
         Skywatch 88 pause for one English question at level-up. Other games
-        pause every 45 seconds of play. Students answer correctly to resume.
+        pause every 45 seconds of play. Café restocks also require a correct
+        answer. Students answer correctly to resume.
       </p>
       <form
         style={{ display: "flex", gap: 12, flexWrap: "wrap" }}

@@ -9,10 +9,10 @@ import {
   food,
   bg,
 } from "./studio.js";
-const names = ["Donut", "Cocoa", "Burger", "Sundae"],
+const names = ["Donut", "Cocoa", "Burger", "Sundae", "Pizza", "Fries"],
   x = (i) => 90 + i * 180;
 function guest(w, i) {
-  const max = 24 - Math.min(11, w.day) + w.patience * 3;
+  const max = 24 - Math.min(11, w.day) + w.patience * 3 + i * 2;
   return {
     type: Math.floor(Math.random() * 6),
     order: Array.from(
@@ -23,7 +23,7 @@ function guest(w, i) {
       },
       () => Math.floor(Math.random() * w.menu),
     ),
-    wait: max + i * 2,
+    wait: max,
     max,
   };
 }
@@ -35,28 +35,33 @@ function seat(w) {
   w.served = 0;
   w.hint = "Choose a guest, then tap their order below";
 }
-function restock(w) {
-  w.stock = names.map((_, i) => (i < w.menu ? 4 + w.pantry : 0));
+function requestStock(w) {
+  w.gate = { restock: true, title: "Restock · Pudding Street" };
 }
 function nextDay(w) {
-  w.menu = Math.min(4, w.menu + 1);
+  w.menu = Math.min(names.length, w.menu + 1);
   w.day++;
   w.goal = Math.min(12, w.goal + 1);
-  restock(w);
   seat(w);
-}
-function refill(w) {
-  restock(w);
-  w.hint = "Pantry restocked";
 }
 export const bistro = {
   title: "Pudding Street",
   genre: "CAFÉ MANAGEMENT",
-  help: "Tap a guest, then serve their food in order. Serve again within five seconds to build a combo. Gold orders pay double. Tap Restock for supplies. New recipes unlock as you finish days. Keep at least one heart.",
+  height: 620,
+  completeRestock(w) {
+    if (!w.gate?.restock || !w.gate.earned || w.gate.delivered) return;
+    w.stock = w.stock.map((n) => n + 1);
+    w.gate.delivered = true;
+    w.quizSeconds = 0;
+    w.hint = "+1 of each food · Stock carries over to tomorrow";
+  },
+  help: "Tap a guest, then serve their food in order. Serve again within five seconds to build a combo. Gold orders pay double. Answer a Restock question for +1 of each food. Stock carries over. New recipes unlock as you finish days. Keep at least one heart.",
   restore(w) {
-    if (w.gate && !w.gate.timed) {
+    w.stock = names.map((_, i) => w.stock[i] ?? 0);
+    w.menu = Math.min(names.length, Math.max(w.menu, w.day + 1));
+    if (w.gate && !w.gate.timed && !w.gate.restock) {
       if (w.served === w.goal) nextDay(w);
-      else refill(w);
+
       w.gate = null;
     }
   },
@@ -66,7 +71,7 @@ export const bistro = {
       day: 1,
       menu: 2,
       patience: 0,
-      pantry: 0,
+      stock: names.map(() => 1),
       hearts: 5,
       combo: 0,
       tips: 0,
@@ -74,7 +79,7 @@ export const bistro = {
       goal: 5,
       served: 0,
     };
-    restock(w);
+
     seat(w);
     return w;
   },
@@ -94,12 +99,13 @@ export const bistro = {
     w.score +
     " points",
   action(w, k, a) {
+    if (w.gate || w.over) return;
     if (k === "Space") {
       w.selected = (w.selected + 1) % 4;
       return;
     }
     if (k === "KeyR") {
-      refill(w);
+      requestStock(w);
       return;
     }
     if (k === "KeyH") {
@@ -113,12 +119,19 @@ export const bistro = {
       return;
     }
     if (!Array.isArray(k)) return;
-    const i = Math.max(0, Math.min(3, Math.floor(k[0] / 180)));
-    if (k[1] < 300) {
-      w.selected = i;
+    const [px, py] = k;
+    if (px < 0 || px >= 720 || py < 70) return;
+    if (py < 292) {
+      w.selected = Math.floor(px / 180);
       return;
     }
-    if (k[1] > 442 || i >= w.menu) return;
+    if (py < 316 || py >= 572) return;
+    const i = Math.floor(px / 240) + 3 * Math.floor((py - 316) / 128);
+    if (i >= w.menu) {
+      w.hint = names[i] + " unlocks on day " + i;
+      return;
+    }
+    if (!w.stock[i]) return requestStock(w);
     const client = w.clients[w.selected];
     if (i !== client.order[0]) {
       w.hint = "Match the leftmost food in the highlighted bubble";
@@ -126,7 +139,6 @@ export const bistro = {
       a.sound(220, 0.09, 130);
       return;
     }
-    if (!w.stock[i]) return refill(w);
     w.stock[i]--;
     client.order.shift();
     w.score += 10;
@@ -164,9 +176,11 @@ export const bistro = {
         return;
       }
       nextDay(w);
-    } else if (w.clients.every((g) => !w.stock[g.order[0]])) refill(w);
+    } else if (w.clients.every((g) => !w.stock[g.order[0]]))
+      w.hint = "Out of food · Tap Restock to answer a question";
   },
   tick(w, a, d) {
+    if (w.gate || w.over) return;
     w.clock = Math.max(0, (w.clock || 0) - d);
     if (!w.clock && w.combo) {
       w.combo = 0;
@@ -240,25 +254,33 @@ export const bistro = {
         6,
       );
     }
-    rect(c, "#8d4253", 0, 292, 720, 188);
+    rect(c, "#8d4253", 0, 292, 720, 328);
     rect(c, "#ef9b6c", 0, 296, 720, 14);
-    for (let i = 0; i < 4; i++) {
-      const cx = x(i),
-        locked = i >= w.menu;
-      rect(c, locked ? "#723c4e" : "#fff0d0", cx - 81, 319, 162, 117, 18);
-      if (locked) {
-        txt(c, "LOCKED", cx, 366, 17, "#ffc3a0");
-        txt(c, names[i], cx, 395, 15);
-        continue;
-      }
-      food(c, cx, 361, i, 1.33);
+    for (let i = 0; i < names.length; i++) {
+      const cx = 120 + (i % 3) * 240,
+        cy = 380 + Math.floor(i / 3) * 128;
+      const locked = i >= w.menu,
+        empty = !w.stock[i],
+        wanted = w.clients[w.selected].order[0] === i;
+      rect(c, wanted ? "#ffdc4b" : "#623046", cx - 115, cy - 61, 230, 122, 19);
+      rect(
+        c,
+        locked ? "#653548" : empty ? "#ffe1cd" : "#fff2d9",
+        cx - 109,
+        cy - 55,
+        218,
+        110,
+        14,
+      );
+      food(c, cx - 62, cy + 2, i, 1.26);
+      txt(c, names[i], cx + 37, cy - 17, 22, locked ? "#ffdec3" : "#48223c");
       txt(
         c,
-        names[i] + " ×" + w.stock[i],
-        cx,
-        412,
-        21,
-        w.stock[i] ? "#4b2941" : "#c8364f",
+        locked ? "Day " + i : empty ? "Restock" : "× " + w.stock[i],
+        cx + 37,
+        cy + 18,
+        locked || empty ? 20 : 26,
+        locked ? "#ffe090" : empty ? "#ac203b" : "#13745c",
       );
     }
     if (w.combo && w.clock) {
@@ -272,6 +294,6 @@ export const bistro = {
     txt(c, w.served + " / " + w.goal + " served", 245, 24, 21);
     txt(c, w.coins + " coins", 460, 24, 22, "#ffdb67");
     txt(c, "♥ " + w.hearts, 645, 24, 24, "#ff94b4");
-    txt(c, w.hint, 360, 458, 17, "#fff4c6");
+    txt(c, w.hint, 360, 594, 19, "#fff4c6");
   },
 };

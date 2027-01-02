@@ -74,24 +74,24 @@ test("Defend a wave and advance without a quiz", () => {
 });
 test("Serve five orders and unlock a third recipe", () => {
   const w = bistro.start();
-  w.stock = [6, 6, 0, 0];
+  w.stock = [6, 6, 0, 0, 0, 0];
   for (let i = 0; i < 5; i++)
-    bistro.action(w, [w.clients[w.selected].order[0] * 180 + 90, 360], api);
+    bistro.action(w, [w.clients[w.selected].order[0] * 240 + 120, 370], api);
   assert.ok(!w.gate);
   assert.equal(w.menu, 3);
   assert.equal(w.day, 2);
 });
 test("Prism clears only complete rows and keeps gaps intact", () => {
-  const board = Array(150).fill(0);
-  board.fill(1, 120, 129);
-  board[115] = 2;
+  const board = Array(200).fill(0);
+  board.fill(1, 170, 179);
+  board[165] = 2;
   assert.deepEqual(clear(board), []);
-  board.fill(2, 130, 140);
-  board.fill(3, 140);
+  board.fill(2, 180, 190);
+  board.fill(3, 190);
   assert.equal(clear(board).length, 20);
-  assert.equal(board[135], 2);
-  assert.equal(board[149], 0);
-  assert.equal(board[148], 1);
+  assert.equal(board[185], 2);
+  assert.equal(board[199], 0);
+  assert.equal(board[198], 1);
 });
 test("Six drops trigger only the enemy hit", () => {
   const w = prism.start();
@@ -106,7 +106,7 @@ function settleFight(w) {
   for (let i = 0; i < 130; i++) prism.tick(w, api, 1 / 90);
 }
 function finishRow(w) {
-  w.board.splice(140, 10, 1, 2, 3, 0, 0, 0, 0, 2, 3, 1);
+  w.board.splice(190, 10, 1, 2, 3, 0, 0, 0, 0, 2, 3, 1);
   w.p = [
     [-1, 0, 2],
     [0, 0, 2],
@@ -162,7 +162,7 @@ test("A vertical bar can clear four rows together", () => {
     [2, 0, 2],
   ];
   prism.action(w, "ArrowUp", api);
-  for (let y = 11; y < 15; y++) {
+  for (let y = 16; y < 20; y++) {
     w.board.fill(1, y * 10, y * 10 + 10);
     w.board[y * 10 + 5] = 0;
   }
@@ -219,10 +219,10 @@ test("Original stacks shift one row down and one column right, once", () => {
   w.score = 500;
   prism.restore(w);
   prism.restore(w);
-  assert.equal(w.board[148], 5);
+  assert.equal(w.board[198], 5);
   assert.equal(w.score, 500);
   assert.equal(w.x, 4);
-  assert.equal(w.y, 1);
+  assert.equal(w.y, 6);
 });
 test("Every bag uses all seven shapes and Next predicts the active piece", () => {
   const w = prism.start();
@@ -324,7 +324,7 @@ for (const game of [jet, grove])
       game.restore(w);
       assert.deepEqual(
         w.gate.options.map((x) => x[0]),
-        ["Homing Missiles", "Dark Energy", "Keep Laser"],
+        ["Add Homing Missiles", "Add Dark Energy", "Upgrade Laser"],
       );
       game.chooseWeapon(w, 1);
       assert.equal(w.weapon, 3);
@@ -382,7 +382,7 @@ for (const game of [grove, jet]) {
       assert.ok(w.flash > 0 && w.upgrade.includes("Laser"));
       game.chooseWeapon(w, 1);
       game.chooseWeapon(w, 0);
-      assert.equal(w.ranks[0], 2);
+      assert.equal(w.ranks[0], 3);
       for (let id = 0; id < 5; id++) {
         const state = game.start();
         Object.assign(state, {
@@ -416,7 +416,7 @@ test("Prism hold is limited to one swap per placement", () => {
     first = structuredClone(w.p),
     expected = w.next;
   prism.action(w, "ArrowUp", api);
-  prism.action(w, [408, 354], api);
+  prism.action(w, [408, 422], api);
   assert.deepEqual(w.hold, first);
   assert.deepEqual(w.p, expected);
   const second = w.p;
@@ -428,8 +428,9 @@ test("Prism hold is limited to one swap per placement", () => {
 });
 test("Café combos expire and gold orders have shorter timers", () => {
   const w = bistro.start();
+  w.stock.fill(3);
   for (let i = 0; i < 2; i++)
-    bistro.action(w, [w.clients[w.selected].order[0] * 180 + 90, 360], api);
+    bistro.action(w, [w.clients[w.selected].order[0] * 240 + 120, 370], api);
   assert.equal(w.combo, 2);
   assert.ok(w.clients.some((g) => g.gold && g.max < 20));
   bistro.tick(w, api, 5.1);
@@ -557,7 +558,7 @@ test("Boulder adds one grey row with two adjoining holes and never pushes a high
   assert.equal(w.board.filter((v) => v === 8).length, 8);
   assert.ok(w.board.slice(-10).join("").includes("00"));
   assert.equal(w.board.filter(Boolean).length, 12);
-  const board = Array(150).fill(0);
+  const board = Array(200).fill(0);
   board[40] = 1;
   const high = specialFight("Boulder", { board });
   assert.equal(high.board[40], 1);
@@ -567,7 +568,7 @@ test("Boulder adds one grey row with two adjoining holes and never pushes a high
 test("Blaze locks hold and Storm locks rotation for the advertised placements", () => {
   const w = specialFight("Blaze");
   for (let i = 0; i < 2; i++) {
-    prism.action(w, i ? "KeyC" : [408, 354], api);
+    prism.action(w, i ? "KeyC" : [408, 422], api);
     assert.equal(w.hold, undefined);
     prism.action(w, "Space", api);
   }
@@ -740,3 +741,91 @@ for (const game of [jet, grove]) {
     },
   );
 }
+
+for (const game of [jet, grove]) {
+  test(
+    game.title + " stacks five weapons, fires each and keeps all after a loss",
+    () => {
+      const w = game.start();
+      w.offer = [0, 1, 2, 3, 4].map((weapon) => ({ weapon }));
+      for (const id of [1, 2, 3, 4, 1, 0, 1]) game.chooseWeapon(w, id);
+      assert.deepEqual(w.loadout, [0, 1, 2, 3, 4]);
+      assert.deepEqual(w.ranks, [2, 3, 1, 1, 1]);
+      w.spawn = 50;
+      w.enemies = [
+        { kind: 0, x: w.x, y: w.y - 160, hp: 900, max: 900, fire: 99 },
+      ];
+      game.tick(w, api, 1 / 90);
+      assert.equal(new Set(w.shots.map((s) => s.type)).size, 5);
+      const saved = structuredClone(w);
+      game.restore(saved);
+      saved.hp = game === jet ? 1 : 4;
+      saved.shield = 0;
+      saved.hazards = [{ x: saved.x, y: saved.y, vx: 0, vy: 0 }];
+      game.tick(saved, api, 1 / 90);
+      assert.deepEqual(saved.ranks, [1, 2, 1, 1, 1]);
+      assert.deepEqual(saved.loadout, w.loadout);
+    },
+  );
+}
+test("Prism expands 15 rows to 20 once, keeping the active piece aligned with the stack", () => {
+  const w = prism.start();
+  w.board = Array(150).fill(0);
+  w.board[149] = 3;
+  w.y = 3;
+  prism.restore(w);
+  prism.restore(w);
+  assert.equal(w.board.length, 200);
+  assert.equal(w.board[199], 3);
+  assert.equal(w.y, 8);
+});
+test("Restock pauses the café and only one correct answer pays out once", () => {
+  const w = bistro.start();
+  w.stock = [2, 0, 3, 0, 0, 2];
+  w.quizSeconds = 44;
+  w.clients[0].order = [0];
+  bistro.action(w, [360, 380], api);
+  assert.ok(w.gate.restock);
+  const wait = w.clients[0].wait;
+  bistro.tick(w, api, 40);
+  bistro.completeRestock(w);
+  assert.equal(w.clients[0].wait, wait);
+  assert.deepEqual(w.stock, [2, 0, 3, 0, 0, 2]);
+  const copy = structuredClone(w);
+  bistro.restore(copy);
+  copy.gate.earned = true;
+  bistro.completeRestock(copy);
+  bistro.completeRestock(copy);
+  assert.deepEqual(copy.stock, [3, 1, 4, 1, 1, 3]);
+  assert.equal(copy.quizSeconds, 0);
+});
+test("All ten days can be served with no automatic stock or day-boundary refill", () => {
+  const w = bistro.start();
+  let count = 0;
+  while (!w.over && count++ < 500) {
+    const n = w.clients[w.selected].order[0];
+    if (!w.stock[n]) {
+      bistro.action(w, "KeyR", api);
+      w.gate.earned = true;
+      bistro.completeRestock(w);
+      w.gate = null;
+    }
+    const stock = [...w.stock];
+    stock[n]--;
+    bistro.action(w, [120 + (n % 3) * 240, 380 + Math.floor(n / 3) * 128], api);
+    assert.deepEqual(w.stock, stock);
+  }
+  assert.equal(w.menu, 6);
+  assert.equal(w.day, 10);
+  assert.match(w.over, /Ten days/);
+});
+test("Old café saves keep stock when unlocking pizza and fries", () => {
+  const w = bistro.start();
+  w.day = 6;
+  w.menu = 4;
+  w.stock = [3, 0, 2, 1];
+  bistro.restore(w);
+  bistro.restore(w);
+  assert.deepEqual(w.stock, [3, 0, 2, 1, 0, 0]);
+  assert.equal(w.menu, 6);
+});

@@ -71,3 +71,27 @@ test("Retired games are not offered offline", async () => {
   for (const id of ["keep", "reef", "tiles", "race", "trail", "island"])
     assert.ok(!sw.includes('"' + id + '"'));
 });
+test("Large volleys do not overflow cloud saves or mutate a local run", async () => {
+  const { cloudSnapshot } =
+    await import("../../apps/web/public/arcade/library.js");
+  const game = {
+    loadout: [0, 1, 2, 3, 4],
+    shots: Array(96).fill({
+      x: 1234.567,
+      y: 1234.567,
+      vx: 456.789,
+      vy: 123.456,
+      share: 0.25,
+      life: 1.15,
+      step: 3,
+      type: 1,
+    }),
+    enemies: Array(23).fill({ text: "x".repeat(340) }),
+  };
+  const state = { games: [game, game] };
+  assert.ok(JSON.stringify(state).length > 32000);
+  const result = cloudSnapshot(state, "test");
+  assert.ok(JSON.stringify(result).length < 32000);
+  assert.equal(game.shots.length, 96);
+  assert.deepEqual(result.games[0].loadout, game.loadout);
+});
