@@ -14,7 +14,7 @@ const sample = () => ({ attempts: 0, correct: 0, streaks: [0, 0], tickets: 0 });
 test("stable slots, on-demand modules, teacher and server IDs", async () => {
   assert.deepEqual(
     catalog.map((g) => g.id),
-    ["grove", "fort", "bistro", "prism", "jet"],
+    ["grove", "fort", "bistro", "prism", "jet", "pond"],
   );
 
   const read = (path) =>
@@ -52,11 +52,11 @@ test("per-item mastery tracks the assignment pace and minimum", () => {
   assert.deepEqual(s.streaks, [3, 0]);
   assert.equal(s.bestRun, 7);
 });
-test("Newer worlds keep all five games in their original slots", () => {
+test("Newer worlds keep all six games in their original slots", () => {
   const state = { games: emptyGames(), played: 1 };
   const world = {
     played: 2,
-    games: Array.from({ length: 11 }, (_, score) => ({ score })),
+    games: Array.from({ length: 12 }, (_, score) => ({ score })),
   };
   assert.ok(resumeWorld(state, world));
   assert.deepEqual(state.games.slice(0, 6), Array(6).fill(null));

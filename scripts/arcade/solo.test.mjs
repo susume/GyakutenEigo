@@ -4,6 +4,7 @@ import { grove, jet } from "../../apps/web/public/arcade/combat.js";
 import { prism, clear } from "../../apps/web/public/arcade/prism.js";
 import { fort } from "../../apps/web/public/arcade/fort.js";
 import { bistro } from "../../apps/web/public/arcade/bistro.js";
+import { pond, lane } from "../../apps/web/public/arcade/pond.js";
 const api = {
   target: null,
   held: new Set(),
@@ -15,7 +16,7 @@ import {
   advanceQuizClock,
   chooseQuestion,
 } from "../../apps/web/public/arcade/session.js";
-for (const game of [prism, bistro, fort]) {
+for (const game of [prism, bistro, fort, pond]) {
   test(
     game.title +
       " asks once per 45 active seconds, preserves time and pauses during a question",
@@ -828,4 +829,58 @@ test("Old café saves keep stock when unlocking pizza and fries", () => {
   bistro.restore(w);
   assert.deepEqual(w.stock, [3, 0, 2, 1, 0, 0]);
   assert.equal(w.menu, 6);
+});
+
+function pondSteps(w, n) {
+  for (let i = 0; i < n; i++) pond.tick(w, api, 1 / 90);
+}
+
+test("Pond Hop can cross the opening pond, then advances without resetting quiz time", () => {
+  const w = pond.start();
+  w.quizSeconds = 26;
+  for (let i = 0; i < 10; i++) {
+    // Rest on the little island until the next beetle has passed.
+    if (i === 3) pondSteps(w, 171);
+    pond.action(w, "ArrowUp", api);
+    pondSteps(w, 18);
+    assert.equal(w.row, 9 - i);
+    if (i === 4) assert.ok(w.checkpoint);
+  }
+  assert.ok(w.clear > 0);
+  pondSteps(w, 130);
+  assert.equal(w.level, 2);
+  assert.equal(w.row, 10);
+  assert.equal(w.lives, 3);
+  assert.equal(w.quizSeconds, 26);
+  assert.ok(!w.checkpoint);
+});
+
+test("Pond Hop carries a rider, freezes for a question and respawns at halfway", () => {
+  const l = lane(1, 4);
+  const w = { ...pond.start(), row: 4, x: l.offset + l.gap, checkpoint: true };
+  const origin = w.x;
+  pondSteps(w, 9);
+  assert.ok(Math.abs(w.x - origin - l.speed / 10) < 1e-6);
+  advanceQuizClock(pond, w, 45);
+  const frozen = structuredClone(w);
+  pondSteps(w, 180);
+  assert.deepEqual(w, frozen);
+  w.gate = null;
+  w.x += l.gap / 2;
+  pondSteps(w, 1);
+  assert.deepEqual([w.row, w.lives], [5, 2]);
+});
+
+test("Pond Hop awards a perfect crossing once, caps hearts and saves a midair hop", () => {
+  const w = { ...pond.start(), row: 1, lives: 2, flies: 7 };
+  pond.action(w, [360, 113], api);
+  pondSteps(w, 6);
+  const saved = JSON.parse(JSON.stringify(w));
+  pond.restore(saved);
+  pondSteps(saved, 12);
+  assert.equal(saved.lives, 3);
+  assert.equal(saved.bonus, 500);
+  const total = saved.score;
+  pondSteps(saved, 60);
+  assert.equal(saved.score, total);
 });

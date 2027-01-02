@@ -10,11 +10,11 @@ const pages = {
   "/": {
     en: {
       title: "GyakutenEigo | English games and speaking practice",
-      description: "Play five English games with sample questions or join your teacher’s Arcade unit. Practise reading aloud and conversation with SpeakCheck."
+      description: "Play six English games with sample questions or join your teacher’s Arcade unit. Practise reading aloud and conversation with SpeakCheck."
     },
     ja: {
       title: "英語ゲームとスピーキング練習 | GyakutenEigo",
-      description: "5つのゲームで英語のクイズに挑戦。先生のコードで参加したり、サンプル問題で遊んだりできます。SpeakCheckで音読や英会話も練習できます。"
+      description: "6つのゲームで英語のクイズに挑戦。先生のコードで参加したり、サンプル問題で遊んだりできます。SpeakCheckで音読や英会話も練習できます。"
     },
     image: "/arcade/island.webp"
   },

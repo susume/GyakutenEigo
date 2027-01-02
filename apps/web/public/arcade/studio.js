@@ -190,6 +190,7 @@ export function food(c, x, y, i, s = 1) {
   c.restore();
 }
 export function cover(c, id) {
+  if (id === "pond") return pondCover(c);
   const i = ["grove", "fort", "bistro", "prism", "jet"].indexOf(id);
   bg(
     c,
@@ -243,4 +244,93 @@ export function cover(c, id) {
     ship(c, 377, 276, 5.2, "#42fbe8", 0.24);
     star(c, 206, 349, 56);
   }
+}
+
+// Pond Hop artwork shared by the small library cover and the game.
+export function frog(c, x, y, k = 1, leap = 0, blink = false) {
+  c.save();
+  c.translate(x, y);
+  c.scale(k, k);
+  const ink = "#143b46",
+    lime = "#92ed51";
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    line(c, ink, 11, 12, 6, 21, 10, 18, 17 + 6 * leap);
+    line(c, "#42b866", 7, 12, 6, 21, 10, 18, 17 + 6 * leap);
+    disk(c, ink, 18, 17 + 6 * leap, 8, 4);
+    disk(c, lime, 18, 16 + 6 * leap, 6, 3);
+    c.restore();
+  }
+  disk(c, ink, 0, 6, 19, 16);
+  disk(c, "#60cf56", 0, 6, 17, 14);
+  disk(c, "#fff6ac", 0, 9, 13, 11);
+  poly(c, ink, -11, 2, -32, 4, -27, 9, -32, 16, -8, 9);
+  poly(c, "#ff643e", -11, 4, -28, 5, -24, 9, -28, 13, -9, 8);
+  rect(c, ink, -18, 0, 36, 11, 5);
+  rect(c, "#ff7339", -17, 1, 34, 8, 4);
+  disk(c, ink, 0, -5, 24, 15);
+  disk(c, lime, 0, -6, 22, 14);
+  disk(c, "#dbff8e", 0, 2, 17, 6);
+  for (const side of [-1, 1]) {
+    const a = side * 13;
+    disk(c, ink, a, -15, 11);
+    disk(c, lime, a, -15, 9.3);
+    disk(c, "#fffef3", a, -15, 7.5);
+    if (blink) line(c, ink, 2.4, a - 4, -15, a + 4, -15);
+    else {
+      disk(c, ink, a, -15, 5.5);
+      disk(c, "white", a - 1, -17, 2.2);
+    }
+    disk(c, "#ff907f", side * 17, -3, 4, 2.4);
+    const hand = side * (14 + 10 * leap),
+      hy = 14 - leap * 20;
+    disk(c, ink, hand, hy, 5.8, 5);
+    disk(c, lime, hand, hy - 1, 4.6, 4);
+  }
+  c.beginPath();
+  c.arc(0, -5, 7, 0.23, Math.PI - 0.23);
+  c.strokeStyle = ink;
+  c.lineWidth = 2;
+  c.stroke();
+  c.restore();
+}
+export function lotus(c, x, y, k) {
+  c.save();
+  c.translate(x, y);
+  c.scale(k, k);
+  disk(c, "#104c6090", 0, 6, 42, 19);
+  disk(c, "#217452", 0, 1, 42, 19);
+  disk(c, "#8fe055", 0, -2, 40, 17);
+  for (let i = -2; i <= 2; i++) {
+    c.save();
+    c.rotate(i * 0.54);
+    disk(c, "#c63d76", 0, -15, 10, 19);
+    disk(c, i % 2 ? "#ff89a9" : "#ffe0ed", 0, -17, 8, 18);
+    c.restore();
+  }
+  disk(c, "#ffac27", 0, -4, 12, 8);
+  disk(c, "#fff18b", 0, -7, 10, 5);
+  c.restore();
+}
+export function pondCover(c) {
+  bg(c, "#3958a7", "#24d6c2");
+  disk(c, "#69edcc66", 360, 245, 220);
+  for (let i = 0; i < 32; i++) {
+    const x = (i * 173) % 720,
+      y = (i * 47) % 480;
+    rect(c, "#d6ffff55", x, y, 25 + (i % 5) * 9, 5, 3);
+    if (i % 3 === 0) star(c, x, y, 8 + (i % 12));
+  }
+  lotus(c, 80, 170, 2);
+  lotus(c, 650, 340, 2.5);
+  lotus(c, 165, 480, 2.6);
+  disk(c, "#0d687b", 360, 391, 169, 54);
+  disk(c, "#76cf45", 360, 379, 164, 52);
+  disk(c, "#b0f45c", 360, 370, 147, 46);
+  disk(c, "#319c5a", 360, 375, 83, 22);
+  frog(c, 360, 206, 5.75, 0.85);
+  star(c, 542, 107, 35);
+  star(c, 179, 280, 25);
+  star(c, 593, 152, 13, "white");
 }

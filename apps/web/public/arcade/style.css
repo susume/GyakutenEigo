@@ -300,9 +300,6 @@ details code {
   box-shadow: 0 8px 23px #080d2366;
   outline: 1px solid #ffffff19;
 }
-.feature:nth-child(-n + 2) {
-  grid-column: span 3;
-}
 .feature canvas {
   width: 100%;
   display: block;
@@ -450,16 +447,8 @@ details code {
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
-  .feature,
-  .feature:nth-child(-n + 2) {
+  .feature {
     grid-column: span 1;
-  }
-  .feature:first-child {
-    grid-column: 1/-1;
-  }
-  .feature:first-child canvas {
-    height: 190px;
-    object-fit: cover;
   }
   .feature span,
   .feature small,

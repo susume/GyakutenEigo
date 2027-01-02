@@ -16,6 +16,7 @@ const titles: Record<string, string> = {
   bistro: "Pudding Street",
   prism: "Prism Drop",
   jet: "Skywatch 88",
+  pond: "Pond Hop",
 };
 const owner = (req: Request) =>
   (req as Request & { user: TeacherUser }).user.id;

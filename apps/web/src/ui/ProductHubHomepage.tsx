@@ -11,6 +11,7 @@ const games = [
   ["bistro", "Pudding Street", "Café management", "カフェ経営"],
   ["prism", "Prism Drop", "Puzzle battle", "パズルバトル"],
   ["jet", "Skywatch 88", "Arcade shooter", "シューティング"],
+  ["pond", "Pond Hop", "River crossing", "川わたり"],
 ];
 export default function ProductHubHomepage({
   onNavigate,
@@ -69,7 +70,7 @@ export default function ProductHubHomepage({
           <p>
             {ja
               ? "このブラウザで一度だけ、全ゲーム合わせて3分間体験できます。授業では先生のコードで参加してください。"
-              : "One 3-minute demo per browser, shared across all five games. Use a class code for full play."}
+              : "One 3-minute demo per browser, shared across all six games. Use a class code for full play."}
           </p>
           <div className="arc-grid">
             {games.map(([id, title, genre, japanese]) => (
