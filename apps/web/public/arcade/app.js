@@ -147,7 +147,18 @@ async function sync() {
     syncing = false;
   }
 }
-$("code").value = new URLSearchParams(location.search).get("unit") || "";
+const unitParam = new URLSearchParams(location.search).get("unit") || "";
+$("code").value = /^[a-f0-9]{10}$/i.test(unitParam)
+  ? unitParam.toUpperCase()
+  : "";
+$("code").oninput = (event) => {
+  if (!event.isComposing)
+    $("code").value = $("code").value.normalize("NFKC").toUpperCase();
+};
+if (demo) {
+  $("join").hidden = true;
+  notice("Opening practice…");
+}
 document.querySelector("form").onsubmit = async (e) => {
   e.preventDefault();
   const submit = e.target.querySelector("button");
@@ -230,7 +241,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-17";
+const cacheName = "gyakuten-arcade-20";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -318,9 +329,21 @@ function showLibrary() {
   add(
     main,
     "p",
+    "Answer English questions to keep playing. Switch games anytime.",
+  ).className = "shelf-help";
+  const tips = add(main, "details", "", "tips");
+  add(tips, "summary", "How questions work · クイズのルール");
+  add(
+    tips,
+    "p",
     "Master each item with " +
       modeFor(unit).repeats +
       " correct answers in a row. Glow Grove and Skywatch 88 pause at level-up. Other games pause every 45 seconds of play. Café restocks also require an answer.",
+  );
+  add(
+    tips,
+    "p",
+    "シューティングではレベルアップ時、ほかのゲームでは45秒ごとにクイズが出ます。カフェの補充もクイズに正解するとできます。",
   );
   const featured = add(main, "div", "", "featured");
   games.forEach((g, i) => {
@@ -414,7 +437,7 @@ function render() {
     },
     "quiet",
   );
-  add(main, "h1", unit.title);
+  add(main, "h1", demo ? "Practice Arcade" : unit.title);
   const done = mastered(unit, state);
   const pct = Math.floor((done * 100) / unit.questions.length);
   add(
@@ -538,7 +561,7 @@ async function recent() {
   const previous = await storage("recent");
   if (!previous || !$("join") || !(await storage("profile:" + previous.alias)))
     return;
-  const join = $("join");
+  const join = document.querySelector("#join .entry");
   if (!join) return;
   button(
     join,
@@ -574,9 +597,13 @@ async function practiceSession() {
   await cachedGames().catch(() => {});
   notice("Practice · device only");
   render();
+  const requested = new URLSearchParams(location.search).get("game");
+  const index = games.findIndex((game) => game.id === requested);
+  if (index >= 0) main.querySelectorAll(".feature")[index]?.click();
 }
 if (demo)
-  practiceSession().catch(() =>
-    notice("Could not open practice. Please reload online."),
-  );
+  practiceSession().catch(() => {
+    $("join").hidden = false;
+    notice("Could not open practice. Please reload online.");
+  });
 else recent().catch(() => {});

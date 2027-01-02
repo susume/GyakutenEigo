@@ -1,0 +1,831 @@
+@font-face {
+  font-family: Nunito;
+  src: url("/arcade/nunito.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-display: swap;
+}
+body[data-site="product-hub"],
+.ge-site .arc-shell,
+.ge-site .arc-header {
+  background: #fff7e9;
+  color: #221b49;
+  font:
+    650 17px/1.5 Nunito,
+    "Hiragino Sans",
+    system-ui,
+    sans-serif;
+}
+.ge-site .arc-shell {
+  display: block;
+  padding: 0;
+  min-height: 100vh;
+  max-width: none;
+}
+.arc-shell .arc-wrap,
+.arc-header .arc-wrap {
+  width: min(1180px, 90%);
+  margin: auto;
+}
+.arc-shell a,
+.arc-header a {
+  color: inherit;
+  text-decoration: none;
+}
+.arc-shell :focus-visible,
+.arc-header :focus-visible {
+  outline: 3px solid #006ca8;
+  outline-offset: 4px;
+}
+.ge-site .arc-header {
+  border-bottom: 2px solid #26194614;
+  position: relative;
+  z-index: 10;
+}
+.arc-header .arc-wrap,
+.arc-header #arc-links,
+.arc-header .arc-brand,
+.arc-header .ge-language-picker,
+.arc-footer {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.5vw, 40px);
+}
+.arc-header .arc-wrap {
+  min-height: 80px;
+  font-weight: 850;
+}
+.arc-header .arc-brand {
+  margin-right: auto;
+  gap: 0;
+  font-weight: 1000;
+  font-size: clamp(21px, 2vw, 28px);
+  letter-spacing: -1.2px;
+}
+.arc-brand span,
+.arc-header a:hover,
+.arc-footer a:hover {
+  color: #007866;
+}
+.arc-brand svg {
+  width: 42px;
+  height: 42px;
+  padding: 6px;
+  transform: rotate(-10deg);
+  margin-right: 9px;
+  background: #61e3ba;
+  border: 2px solid;
+  border-radius: 15px;
+  box-shadow: 0 3px #211944;
+}
+.arc-header button,
+.arc-code button {
+  border: 2px solid #221b49;
+  background: #221b49;
+  border-radius: 14px;
+  min-height: 44px;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: none;
+  padding: 8px 18px;
+}
+.arc-header .arc-menu,
+.arc-header .arc-register {
+  display: none;
+}
+.arc-header .ge-language-picker {
+  gap: 4px;
+  position: static;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+}
+.arc-header .ge-language-picker select {
+  cursor: pointer;
+  border: none;
+  color: inherit;
+  background: transparent;
+  font:
+    800 15px Nunito,
+    system-ui,
+    sans-serif;
+  padding: 0;
+  min-width: 0;
+  width: auto;
+  appearance: auto;
+}
+.arc-hero {
+  display: grid;
+  grid-template-columns: 45% 55%;
+  align-items: center;
+  padding: clamp(32px, 4vw, 72px) 0;
+}
+.arc-hero img {
+  display: block;
+  width: 100%;
+  height: auto;
+  mask-image:
+    linear-gradient(to right, transparent, black 1%, black 99%, transparent),
+    linear-gradient(transparent, black 1%, black 99%, transparent);
+  mask-composite: intersect;
+}
+.arc-shell h1,
+.arc-shell h2,
+.arc-shell p {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+}
+.arc-shell h1 {
+  font-size: clamp(45px, 5.45vw, 74px);
+  line-height: 1.01;
+  letter-spacing: -0.055em;
+  font-weight: 1000;
+}
+.arc-shell h1 em {
+  color: #007c69;
+  font-style: normal;
+}
+.arc-hero:lang(ja) h1 {
+  font-size: clamp(36px, 4.7vw, 62px);
+  line-height: 1.24;
+}
+.arc-shell p {
+  color: #514d67;
+  font-size: 18px;
+  line-height: 1.5;
+  max-width: 43ch;
+  margin-top: 9px;
+}
+.arc-hero p {
+  margin: 17px 0 23px;
+  max-width: 38ch;
+}
+.arc-code {
+  max-width: min(94%, 415px);
+  display: block;
+}
+.arc-code label {
+  display: block;
+  font-weight: 900;
+  font-size: 17px;
+  color: inherit;
+  margin-bottom: 6px;
+}
+.arc-code > div {
+  display: flex;
+  border: 2px solid;
+  border-radius: 19px;
+  padding: 5px;
+  background: white;
+  box-shadow: 0 4px #221b49;
+}
+.arc-code input {
+  font:
+    800 18px Nunito,
+    system-ui,
+    sans-serif;
+  flex: 1;
+  border: 0;
+  border-radius: 12px;
+  background: white;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 12px;
+  color: inherit;
+  box-shadow: none;
+}
+.arc-code button,
+.arc-shell .arc-try,
+.arc-tools a,
+.arc-shell h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.arc-code button {
+  background: #ffbd38;
+  color: #221b49;
+  font-weight: 950;
+}
+.arc-code button:hover {
+  background: #ffd75d;
+}
+.arc-code small {
+  display: block;
+  font-size: 14px;
+  color: #5a536b;
+  margin: 11px 0 14px;
+}
+.arc-code small[role] {
+  color: #af2418;
+}
+.arc-shell .arc-try,
+.arc-tools a {
+  font-weight: 950;
+  color: #302266;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.arc-games {
+  background: #24204f;
+  color: #fff9e8;
+  padding: 38px 0 50px;
+  border-block: 3px solid #181335;
+}
+.arc-shell h2 {
+  font-size: clamp(26px, 3vw, 38px);
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+  font-weight: 950;
+}
+.arc-games h2 svg {
+  width: 1.1em;
+  height: 1.1em;
+  color: #64ebce;
+  margin-right: 5px;
+}
+.arc-games p {
+  color: #e1def4;
+  max-width: none;
+  margin: 4px 0 24px;
+}
+.arc-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px;
+}
+.arc-grid a {
+  display: block;
+  position: relative;
+  background: #fff;
+  color: #201940;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 3px solid white;
+  box-shadow: 0 6px #120e2e;
+  padding-bottom: 13px;
+  transition: transform 0.16s;
+}
+.arc-grid a:is(:focus-visible, :hover) {
+  transform: translateY(-5px);
+  border-color: #ffcc4c;
+  outline-color: #ffcc4c;
+}
+.arc-grid img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 12px;
+  border-radius: 16px 16px 0 0;
+}
+.arc-grid strong,
+.arc-grid span {
+  display: block;
+  margin: 0 10px;
+  line-height: 1.32;
+}
+.arc-grid strong {
+  font-weight: 1000;
+  letter-spacing: -0.03em;
+  font-size: clamp(17px, 1.55vw, 21px);
+}
+.arc-grid span {
+  color: #595472;
+  font-size: 14px;
+}
+.arc-grid svg {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  width: 31px;
+  height: 31px;
+  background: #ffce52;
+  border: 2px solid;
+  border-radius: 50%;
+  padding: 6px;
+}
+.arc-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 50px 0;
+}
+.arc-tools section {
+  background: #c9f5e6;
+  border-radius: 24px;
+  padding: 32px;
+  border: 2px solid;
+  box-shadow: 0 4px #221b49;
+}
+.arc-tools section + section {
+  background: #e8dfff;
+}
+.arc-tools section > svg {
+  margin-right: 12px;
+  width: 32px;
+  height: 32px;
+  vertical-align: baseline;
+}
+.arc-tools a {
+  margin: 18px 20px 0 0;
+}
+.arc-tools a svg {
+  width: 18px;
+}
+.arc-footer {
+  border-top: 2px solid #221b4922;
+  padding: 26px 0;
+  flex-wrap: wrap;
+  font-size: 16px;
+}
+.arc-footer strong {
+  margin-right: auto;
+}
+@media (max-width: 930px) {
+  .arc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .arc-header nav {
+    order: 3;
+  }
+  .arc-header .arc-menu {
+    display: grid;
+    place-items: center;
+    padding: 6px;
+    width: 44px;
+  }
+  .arc-header #arc-links {
+    display: none;
+    position: absolute;
+    right: 5%;
+    top: 90%;
+    background: white;
+    border: 2px solid;
+    border-radius: 18px;
+    box-shadow: 0 5px;
+    padding: 24px;
+  }
+  .arc-header #arc-links[data-open="true"] {
+    display: grid;
+  }
+  .arc-header .arc-register {
+    display: block;
+    background: white;
+    color: inherit;
+  }
+  .arc-hero {
+    grid-template-columns: 51% 49%;
+  }
+  .arc-tools section {
+    padding: 22px;
+  }
+}
+@media (max-width: 700px) {
+  .arc-header .arc-wrap {
+    min-height: 66px;
+    gap: 10px;
+  }
+  .arc-brand svg {
+    width: 32px;
+    height: 32px;
+    padding: 3px;
+    margin-right: 5px;
+  }
+  .arc-header .ge-language-picker svg {
+    display: none;
+  }
+  .arc-hero {
+    display: flex;
+    flex-direction: column;
+    padding: 25px 0;
+    gap: 18px;
+  }
+  .arc-hero > div {
+    width: 100%;
+    max-width: 430px;
+    text-align: center;
+  }
+  .arc-hero h1,
+  .arc-hero p {
+    text-align: center;
+  }
+  .arc-hero h1 {
+    font-size: clamp(40px, 11vw, 56px);
+  }
+  .arc-hero p {
+    margin: 12px auto 16px;
+    font-size: 16px;
+  }
+  .arc-code {
+    margin: auto;
+    max-width: 100%;
+    text-align: left;
+  }
+  .arc-code small {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .arc-hero img {
+    max-width: 340px;
+  }
+  .arc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .arc-grid strong,
+  .arc-grid span {
+    margin-inline: 6px;
+  }
+  .arc-grid strong {
+    font-size: 16px;
+  }
+  .arc-grid span {
+    font-size: 12px;
+  }
+  .arc-tools {
+    grid-template-columns: 1fr;
+    padding: 28px 0;
+  }
+  .arc-footer strong {
+    width: 100%;
+  }
+  .arc-games {
+    padding: 24px 0 32px;
+  }
+  .arc-games p,
+  .arc-tools p {
+    font-size: 16px;
+  }
+}
+@media (max-width: 380px) {
+  .arc-brand svg {
+    display: none;
+  }
+  .arc-header .arc-brand {
+    font-size: 19px;
+  }
+  .arc-code button {
+    padding: 6px 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arc-grid a {
+    transition: none;
+  }
+}
+/* Shared classroom surfaces. Keep game and recording controls independent. */
+body[data-theme] .ge-site {
+  --color-surface-page: #fff7e9;
+  --color-surface-subtle: #f9f6ff;
+  --color-text-strong: #221b49;
+  --color-text: #423956;
+  --color-text-muted: #5d536d;
+  --color-action: #007463;
+  --color-action-hover: #075349;
+  --ge-speaking: #007463;
+  --ge-speaking-soft: #d5faee;
+  --color-border: #ded9e7;
+  --radius-panel: 21px;
+  --radius-control: 13px;
+  --font-sans: Nunito, system-ui, sans-serif;
+}
+body[data-theme]
+  .ge-site
+  :is(
+    .ge-about-page,
+    .ge-lessons-page,
+    .speaking-app,
+    .speaking-page-shell,
+    .workspace,
+    .app-shell:has(.ge-auth)
+  ) {
+  background: #fff7e9;
+  color: #221b49;
+  font-family: var(--font-sans);
+}
+body[data-theme]
+  .ge-site
+  :is(
+    .ge-about-hero,
+    .ge-lessons-hero,
+    .ge-speak-home,
+    .ge-auth,
+    .ge-start,
+    .speaking-join-copy
+  )
+  :is(h1, h2) {
+  font-family: var(--font-sans);
+  font-weight: 1000;
+  color: #221b49;
+  letter-spacing: -0.045em;
+}
+body[data-theme] .ge-site .ge-speak-home .arc-hero h1 {
+  line-height: 1.06;
+  margin: 10px 0;
+}
+body[data-theme] .ge-site .ge-speak-home .arc-hero:lang(ja) h1 {
+  line-height: 1.3;
+}
+.ge-speak-home .arc-hero strong {
+  color: #007463;
+  font-size: 22px;
+}
+.ge-speak-home .arc-code {
+  margin-bottom: 22px;
+}
+.ge-speak-home .arc-tools {
+  padding-top: 8px;
+}
+body[data-theme] .ge-site .ge-speak-home .arc-code input {
+  font:
+    800 18px Nunito,
+    system-ui,
+    sans-serif;
+  color: #221b49;
+  background: white;
+  border: 0;
+  min-width: 0;
+}
+body[data-theme] .ge-site .ge-speak-home .arc-code button {
+  background: #ffbd38;
+  color: #221b49;
+}
+body[data-theme]
+  .ge-site
+  :is(
+    .ge-about-profile,
+    .ge-lessons-hero-price,
+    .ge-auth .auth-form-panel,
+    .speaking-join-page .speaking-form-card,
+    .speaking-prep-card,
+    .speaking-result-panel,
+    .ge-start,
+    .ge-units
+  ) {
+  background: white;
+  border: 2px solid #221b49;
+  color: #221b49;
+  box-shadow: 0 5px #221b49;
+  border-radius: 22px;
+}
+body[data-theme] .ge-site .ge-about-profile,
+body[data-theme] .ge-site .ge-start {
+  background: #d7f9ee;
+}
+body[data-theme] .ge-site .ge-lessons-hero-price {
+  background: #eee6ff;
+}
+body[data-theme] .ge-site .ge-lessons-hero-price :is(strong, span, p) {
+  color: #221b49;
+}
+.ge-auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  width: min(1050px, 91%);
+  align-items: center;
+  margin: auto;
+  gap: 5%;
+  padding: 52px 0;
+}
+.ge-auth aside h2 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 54px);
+  line-height: 1.1;
+}
+.ge-auth aside p {
+  font-size: 19px;
+  line-height: 1.5;
+  color: #514767;
+  max-width: 42ch;
+}
+.ge-auth aside img,
+.ge-join-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 500px;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel {
+  margin: 0;
+  padding: clamp(18px, 3vw, 34px);
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel h1 {
+  font-size: clamp(24px, 2.2vw, 32px);
+  line-height: 1.2;
+  margin: 4px 0;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel label {
+  font-size: 16px;
+  font-weight: 800;
+  color: #221b49;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel input {
+  min-height: 46px;
+  border-radius: 12px;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel button.primary,
+body[data-theme] .ge-site .ge-units form button,
+body[data-theme] .ge-site .ge-start button.primary,
+body[data-theme] .ge-site .speaking-join-page button.speaking-primary-button {
+  background: #ffbf3e;
+  border: 2px solid #221b49;
+  border-radius: 13px;
+  box-shadow: 0 3px #221b49;
+  color: #221b49;
+  font-weight: 900;
+  min-height: 46px;
+}
+.ge-site .speaking-app .speaking-join-page {
+  padding: 0;
+}
+.ge-site .speaking-app .speaking-join-page .speaking-join-layout {
+  margin: auto;
+  align-items: center;
+  padding-block: 45px;
+}
+.ge-site .speaking-app .speaking-prep-art {
+  width: 155px;
+  height: auto;
+  object-fit: contain;
+  border-radius: 14px;
+}
+.ge-site .ge-start,
+.ge-site .ge-units {
+  margin: 0 0 24px;
+  padding: clamp(16px, 2.4vw, 32px);
+  max-width: 100%;
+  min-width: 0;
+  overflow: auto;
+}
+.ge-site .ge-start h2 {
+  font-size: 30px;
+  margin: 0;
+}
+.ge-site .ge-start ol {
+  display: grid;
+  gap: 8px;
+  line-height: 1.5;
+  padding-left: 22px;
+  font-size: 16px;
+  margin: 15px 0;
+}
+.ge-site .ge-start button,
+.ge-site .ge-units button {
+  background: #271f50;
+  color: white;
+  border-radius: 12px;
+  font-weight: 850;
+  padding: 10px 16px;
+  min-height: 44px;
+  margin: 4px 4px 4px 0;
+}
+.ge-site .ge-units summary {
+  font-size: 22px;
+  font-weight: 950;
+  cursor: pointer;
+}
+.ge-site .ge-units p {
+  color: #504564;
+  line-height: 1.5;
+  margin: 14px 0;
+}
+.ge-site .ge-units form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  align-items: end;
+  gap: 15px;
+}
+.ge-site .ge-units form span {
+  grid-column: 1/-1;
+}
+.ge-site .ge-units label {
+  display: grid;
+  gap: 6px;
+  font-weight: 800;
+  min-width: 0;
+  color: #221b49;
+}
+.ge-site .ge-units :is(select, input:not([type="checkbox"])) {
+  width: 100%;
+  min-width: 0;
+  background: #fffcf6;
+  color: #221b49;
+  font: inherit;
+  min-height: 44px;
+  padding: 7px;
+  border: 1px solid #958dac;
+  border-radius: 10px;
+}
+.ge-site .ge-units a {
+  overflow-wrap: anywhere;
+  color: #00685a;
+}
+.ge-site .ge-units table {
+  margin-block: 18px;
+  min-width: 590px;
+}
+.ge-site .ge-units button.ge-delete {
+  color: #992020;
+  background: #fff1ef;
+  border: 1px solid;
+}
+.ge-site .ge-units label:has(input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+}
+.ge-site .ge-teacher-brand {
+  color: #221b49;
+  text-decoration: none;
+  font:
+    1000 23px Nunito,
+    system-ui;
+  letter-spacing: -1px;
+}
+.ge-teacher-brand b {
+  color: #007463;
+}
+@media (max-width: 800px) {
+  .ge-auth {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    max-width: 480px;
+    padding: 20px 0;
+  }
+  .ge-auth aside img,
+  .ge-join-art {
+    display: none;
+  }
+  .ge-auth aside p {
+    font-size: 16px;
+    margin: 6px 0;
+  }
+  .ge-site .speaking-app .speaking-join-page .speaking-join-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 91%;
+    gap: 15px;
+    padding: 15px 0 28px;
+  }
+}
+@media (min-width: 801px) {
+  .ge-site .speaking-app .speaking-join-page .speaking-join-layout {
+    display: grid;
+    max-width: 1050px;
+    grid-template-columns: 1fr 1fr;
+    gap: 5%;
+  }
+}
+body[data-theme] .ge-site .speaking-app .arc-header .arc-login,
+body[data-theme] .ge-site .speaking-app .arc-header .arc-menu {
+  background: #221b49;
+  color: white;
+  border: 2px solid #221b49;
+}
+body[data-theme]
+  .ge-site
+  .speaking-app
+  .speaking-join-page
+  .speaking-form-card
+  button.speaking-primary-button {
+  background: #ffbf3e;
+  color: #221b49;
+  border: 2px solid #221b49;
+  box-shadow: 0 3px #221b49;
+}
+body[data-theme] .ge-site .speaking-app .arc-header .arc-brand svg {
+  color: #221b49;
+}
+@media (max-width: 520px) {
+  .ge-site .ge-teacher-brand {
+    font-size: 18px;
+  }
+  body[data-theme] .ge-site .dashboard-account-area .ge-language-picker svg {
+    display: none;
+  }
+  body[data-theme] .ge-site .dashboard-account-area .ge-language-picker select {
+    min-width: 0;
+    padding: 4px;
+  }
+}
+/* Speaking's older button skins use important gradients. */
+.ge-site .speaking-join-page .speaking-form-card button.speaking-primary-button {
+  background: #ffbf3e !important;
+  color: #221b49 !important;
+  text-shadow: none;
+}
+.ge-site .ge-units .ge-unit-code {
+  display: block;
+  font: 1000 clamp(21px, 3vw, 34px) Nunito, system-ui, sans-serif;
+  letter-spacing: .08em;
+  color: #007463;
+}

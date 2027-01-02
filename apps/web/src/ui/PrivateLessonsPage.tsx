@@ -23,8 +23,8 @@ export default function PrivateLessonsPage() {
 
   return <div className="ge-lessons-page" lang={language}>
     <a className="ge-lessons-skip" href="#lessons-main">{copy.skip}</a>
-    <ProductHubHeader onLogin={() => navigate("/quiz-strike/teacher/home")}
-      onGetStarted={() => navigate("/quiz-strike/teacher/home?auth=signup")} />
+    <ProductHubHeader onLogin={() => navigate("/teacher/home")}
+      onGetStarted={() => navigate("/teacher/home?auth=signup")} />
     <main id="lessons-main" className="ge-lessons-shell" tabIndex={-1}>
       <a className="ge-lessons-back" href={publicPagePath("/about", language)}><ArrowLeft size={16} aria-hidden="true" />{copy.back}</a>
       <section className="ge-lessons-hero" aria-labelledby="lessons-title">

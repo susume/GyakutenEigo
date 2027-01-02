@@ -20,7 +20,6 @@ try {
   const routeChunks = {
     "/": "ProductHubPage",
     "/speak": "SpeakingPracticeApp",
-    "/quiz-strike": "QuizStrikeAppEntry",
     "/about": "AboutPage",
     "/private-lessons": "PrivateLessonsPage"
   };
@@ -51,10 +50,13 @@ try {
   if (!template.includes('<div id="root"></div>')) throw new Error("The HTML template must contain an empty React root.");
   const shell = template.replace("</head>", () => `  ${appShellHead}\n  </head>`);
   await writeOutput("404.html", shell);
-  for (const path of ["join", "game", "check", "diagnostics", "speak/join", "speak/read-aloud"]) {
+  for (const path of ["teacher", "teacher/home", "check", "diagnostics", "speak/join", "speak/read-aloud"]) {
     await writeOutput(`${path}/index.html`, shell);
   }
 
+  for (const path of ["quiz-strike", "ja/quiz-strike", "join", "game"]) {
+    await writeOutput(path + "/index.html", '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=/arcade/"><title>Gyakuten Arcade</title><a href="/arcade/">Open Arcade</a>');
+  }
   const urls = [];
   for (const route of publicRoutes) {
     const entry = lazyEntries.get(routeChunks[route]);
