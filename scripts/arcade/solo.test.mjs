@@ -16,7 +16,7 @@ import {
   advanceQuizClock,
   chooseQuestion,
 } from "../../apps/web/public/arcade/session.js";
-for (const game of [prism, bistro, fort, pond]) {
+for (const game of [prism, bistro, fort]) {
   test(
     game.title +
       " asks once per 45 active seconds, preserves time and pauses during a question",
@@ -835,23 +835,29 @@ function pondSteps(w, n) {
   for (let i = 0; i < n; i++) pond.tick(w, api, 1 / 90);
 }
 
-test("Pond Hop can cross the opening pond, then advances without resetting quiz time", () => {
+test("Pond Hop requires a question at the end of a playable crossing", () => {
   const w = pond.start();
-  w.quizSeconds = 26;
+  advanceQuizClock(pond, w, 120);
+  assert.ok(!w.gate);
   for (let i = 0; i < 10; i++) {
     // Rest on the little island until the next beetle has passed.
-    if (i === 3) pondSteps(w, 171);
+    if (i === 3) pondSteps(w, 297);
     pond.action(w, "ArrowUp", api);
     pondSteps(w, 18);
     assert.equal(w.row, 9 - i);
     if (i === 4) assert.ok(w.checkpoint);
   }
   assert.ok(w.clear > 0);
+  assert.equal(w.gate.pondEvent, "clear");
+  pondSteps(w, 180);
+  assert.equal(w.level, 1);
+  w.gate = null;
   pondSteps(w, 130);
+  assert.ok(!w.gate);
   assert.equal(w.level, 2);
   assert.equal(w.row, 10);
   assert.equal(w.lives, 3);
-  assert.equal(w.quizSeconds, 26);
+  assert.equal(w.quizSeconds, undefined);
   assert.ok(!w.checkpoint);
 });
 
@@ -862,13 +868,16 @@ test("Pond Hop carries a rider, freezes for a question and respawns at halfway",
   pondSteps(w, 9);
   assert.ok(Math.abs(w.x - origin - l.speed / 10) < 1e-6);
   advanceQuizClock(pond, w, 45);
+  assert.ok(!w.gate);
+  w.x -= l.gap / 2;
+  pondSteps(w, 1);
+  assert.deepEqual([w.row, w.lives], [5, 2]);
+  assert.equal(w.gate.pondEvent, "heart");
   const frozen = structuredClone(w);
   pondSteps(w, 180);
   assert.deepEqual(w, frozen);
-  w.gate = null;
-  w.x += l.gap / 2;
-  pondSteps(w, 1);
-  assert.deepEqual([w.row, w.lives], [5, 2]);
+  pond.restore(w);
+  assert.equal(w.gate.pondEvent, "heart");
 });
 
 test("Pond Hop awards a perfect crossing once, caps hearts and saves a midair hop", () => {
@@ -883,4 +892,39 @@ test("Pond Hop awards a perfect crossing once, caps hearts and saves a midair ho
   const total = saved.score;
   pondSteps(saved, 60);
   assert.equal(saved.score, total);
+});
+
+test("Pond Hop asks after every beetle collision including the final heart", () => {
+  const w = pond.start();
+  for (const remaining of [2, 1, 0]) {
+    Object.assign(w, { row: 9, x: lane(1, 9).offset, time: 0, gate: null });
+    pondSteps(w, 1);
+    assert.equal(w.lives, remaining);
+    assert.equal(Boolean(w.over), remaining === 0);
+    assert.equal(w.gate.pondEvent, "heart");
+    const copy = structuredClone(w);
+    pond.restore(copy);
+    pond.action(copy, "ArrowUp", api);
+    pondSteps(copy, 90);
+    assert.deepEqual(copy, w);
+  }
+});
+
+test("Pond Hop shortens logs and migrates a saved rider off a retired log tip", () => {
+  const l = lane(1, 4);
+  assert.equal(l.half, 74);
+  assert.equal(lane(20, 4).half, 50);
+  const w = {
+    ...pond.start(),
+    row: 4,
+    x: l.offset + l.gap - 90,
+    quizSeconds: 43,
+    gate: { timed: true },
+  };
+  pond.restore(w);
+  assert.ok(!w.gate);
+  assert.equal(w.quizSeconds, undefined);
+  pondSteps(w, 1);
+  assert.equal(w.lives, 3);
+  assert.equal(w.row, 4);
 });
