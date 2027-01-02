@@ -48,6 +48,12 @@ export const bistro = {
   title: "Pudding Street",
   genre: "CAFÉ MANAGEMENT",
   height: 620,
+  id: "bistro",
+  revive(w) {
+    w.hearts = 2;
+    for (const guest of w.clients) guest.wait = Math.max(guest.wait, 8);
+    w.hint = "Back in business · Same orders and stock";
+  },
   completeRestock(w) {
     if (!w.gate?.restock || !w.gate.earned || w.gate.delivered) return;
     w.stock = w.stock.map((n) => n + 1);

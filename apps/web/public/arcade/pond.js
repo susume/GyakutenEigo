@@ -405,6 +405,13 @@ export const pond = {
       }
     }
   },
+  revive(w) {
+    w.lives = 1;
+    w.row = w.checkpoint ? 5 : 10;
+    w.x = 360;
+    w.hop = w.next = null;
+    w.grace = 0.9;
+  },
   action: move,
   tick,
   paint,

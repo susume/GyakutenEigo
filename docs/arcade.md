@@ -22,6 +22,8 @@ Use /arcade/?demo=1 for a three-minute demo shared by all games in one browser w
 
 Assigned units use the same six games with the teacher's questions. Glow Grove and Skywatch 88 pause for one question at each level-up before the weapon choice. Selecting a weapon resumes play immediately. Pond Hop requires a correct answer after every pond completion and each lost heart, including the last heart before replay. Orchard Guard, Pudding Street and Prism Drop pause every 45 seconds of active play. The timer saves per game and stops during quizzes and pauses. Correct answers count toward mastery. Pudding Street also asks when restocking and resets the 45-second timer after a successful restock. A missed answer shows the correction before another attempt. Each game keeps its own progress. The six games use save slots 6 through 11. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
 
+After a loss in any of the six games, choose Continue and answer three questions correctly to resume the same run. Mistakes keep previous correct answers. Challenge progress is saved, and answers count toward mastery. Play again starts over. In Pond Hop the final heart counts as the first Continue question, or requires one answer before a restart. Victories in Orchard Guard and Pudding Street only offer replay.
+
 ### Balance and controls
 
 In Pond Hop, use the arrows, WASD or taps to reach the lotus flowers. The middle bank is a checkpoint. Three fireflies in one crossing restore one heart up to the three-heart limit. Each successive pond changes the currents and beetle speeds. Logs shrink from 148 to 100 pixels across the first nine ponds. The quiz pauses play until the student answers correctly.

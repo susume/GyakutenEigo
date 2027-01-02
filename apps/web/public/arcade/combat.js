@@ -240,6 +240,14 @@ function make(sky) {
     zoom: sky ? null : zoom,
     map: sky ? null : atlas,
     levelQuiz: true,
+    revive(w) {
+      // Keep the rank penalty, level, wave, position and surviving enemies.
+      if (sky) w.lives = 1;
+      w.hp = 2;
+      w.shield = 3;
+      w.hazards = [];
+      w.flash = 0;
+    },
     restore(w) {
       if (!sky) enter(w);
       w.ranks ??= [1, 1, 1, 1, 1];

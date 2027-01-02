@@ -313,6 +313,18 @@ export const prism = {
               : "Hold",
     ],
   ],
+  revive(w) {
+    // A counter K.O. happens before push(). A blocked spawn already drew
+    // its piece. Keep that piece, the queue, held block and lower stack.
+    w.hp = Math.max(50, w.hp);
+    w.timer = 0;
+    delete w.effect;
+    if (w.defeat) {
+      delete w.defeat;
+      if (!fits(w, 4, 0, w.next)) w.board.fill(0, 0, 5 * W);
+      push(w);
+    } else if (!fits(w, w.x, w.y)) w.board.fill(0, 0, 5 * W);
+  },
   restore(w) {
     delete w.pending;
     delete w.boost;
