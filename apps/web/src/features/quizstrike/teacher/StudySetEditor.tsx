@@ -299,7 +299,7 @@ export default function StudySetEditor({ data, onRefresh, initialQuizSetId, star
         return;
       }
       if (error instanceof ApiError && error.status === 404) {
-        throw new Error("Your Study Set was saved privately, but publishing needs the latest QuizStrike server. Try again shortly.");
+        throw new Error("Your Study Set was saved privately, but publishing needs the latest GyakutenEigo server. Try again shortly.");
       }
       throw error;
     }
@@ -436,7 +436,7 @@ export default function StudySetEditor({ data, onRefresh, initialQuizSetId, star
     }
   }}>
     <header className="study-set-editor-header">
-      <div><span className="teacher-eyebrow">{t("Study Set editor")}</span><h2>{persistedId ? t("Edit Study Set") : t("Create Study Set")}</h2><p>{t("Build a set once, then use it in any QuizStrike game.")}</p></div>
+      <div><span className="teacher-eyebrow">{t("Study Set editor")}</span><h2>{persistedId ? t("Edit Study Set") : t("Create Study Set")}</h2><p>{t("Create a question set for your Arcade units.")}</p></div>
       <div className="study-set-editor-actions">
         <button type="button" className="secondary-button" onClick={() => setShowImport((open) => !open)}><FileUp size={16} aria-hidden="true" />{t("Import questions")}</button>
         <button type="button" className="secondary-button" onClick={() => setShowPreview(true)} disabled={!completeQuestions.length}><Eye size={16} aria-hidden="true" />{t("Preview")}</button>
@@ -469,7 +469,7 @@ export default function StudySetEditor({ data, onRefresh, initialQuizSetId, star
           </div>
           <fieldset className="study-set-visibility-selector"><legend>{t("Who can use this set?")}</legend>
             <label className={metadata.visibility === "PRIVATE" ? "selected" : ""}><input type="radio" name="study-set-visibility" checked={metadata.visibility === "PRIVATE"} onChange={() => updateMetadata("visibility", "PRIVATE")} /><LockKeyhole size={19} aria-hidden="true" /><span><strong>{t("Private")}</strong><small>{t("Only you can see and use this Study Set.")}</small></span></label>
-            <label className={metadata.visibility === "PUBLIC" ? "selected" : ""}><input type="radio" name="study-set-visibility" checked={metadata.visibility === "PUBLIC"} onChange={() => updateMetadata("visibility", "PUBLIC")} /><Globe2 size={19} aria-hidden="true" /><span><strong>{t("Public")}</strong><small>{t("Other QuizStrike teachers can discover and use it.")}</small></span></label>
+            <label className={metadata.visibility === "PUBLIC" ? "selected" : ""}><input type="radio" name="study-set-visibility" checked={metadata.visibility === "PUBLIC"} onChange={() => updateMetadata("visibility", "PUBLIC")} /><Globe2 size={19} aria-hidden="true" /><span><strong>{t("Public")}</strong><small>{t("Other GyakutenEigo teachers can discover and use it.")}</small></span></label>
           </fieldset>
         </div>
       </details>

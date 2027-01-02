@@ -1,5 +1,5 @@
 // Cache only same-origin static code, never student responses or external games.
-const version = "gyakuten-arcade-17";
+const version = "gyakuten-arcade-18";
 const root = self.registration.scope;
 const shell = [
   "./",

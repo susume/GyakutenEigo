@@ -19,8 +19,8 @@ export default function AboutPage() {
   return <div className="ge-about-page" lang={language}>
     <a className="ge-about-skip" href="#about-main">{copy.skip}</a>
     <ProductHubHeader active="about"
-      onLogin={() => navigate("/quiz-strike/teacher/home")}
-      onGetStarted={() => navigate("/quiz-strike/teacher/home?auth=signup")} />
+      onLogin={() => navigate("/teacher/home")}
+      onGetStarted={() => navigate("/teacher/home?auth=signup")} />
     <main id="about-main" className="ge-about-shell" tabIndex={-1}>
       <section className="ge-about-hero" aria-labelledby="about-title">
         <div className="ge-about-hero-copy">

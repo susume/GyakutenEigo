@@ -230,7 +230,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-17";
+const cacheName = "gyakuten-arcade-18";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -574,6 +574,9 @@ async function practiceSession() {
   await cachedGames().catch(() => {});
   notice("Practice · device only");
   render();
+  const requested = new URLSearchParams(location.search).get("game");
+  const index = games.findIndex((game) => game.id === requested);
+  if (index >= 0) main.querySelectorAll(".feature")[index]?.click();
 }
 if (demo)
   practiceSession().catch(() =>

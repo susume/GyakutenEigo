@@ -39,8 +39,9 @@ type Row = {
 const path = "/api/arcade";
 
 export default function ArcadePanel({
-  sets,
+  sets, defaultSetId,
 }: {
+  defaultSetId?: string;
   sets: readonly { id: string; title: string }[];
 }) {
   const [pace, setPace] = useState<keyof typeof modes>("balanced");
@@ -87,7 +88,7 @@ export default function ArcadePanel({
     ? location.origin + "/arcade/?unit=" + selected.code
     : "";
   return (
-    <details
+    <details open
       style={{
         padding: 18,
         background: "#eff8ff",
@@ -132,7 +133,7 @@ export default function ArcadePanel({
       >
         <select
           required
-          name="set"
+          name="set" defaultValue={defaultSetId}
           aria-label="Study set"
           style={{ maxWidth: "100%" }}
         >

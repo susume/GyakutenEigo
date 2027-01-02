@@ -9,14 +9,14 @@ export const publicLanguages = ["en", "ja"] as const;
 const pages = {
   "/": {
     en: {
-      title: "GyakutenEigo | English classroom tools for teachers",
-      description: "Use SpeakCheck for English speaking assessment and QuizStrike for live multiplayer classroom review. Teachers host and students join with a code."
+      title: "GyakutenEigo | English games and speaking practice",
+      description: "Play five English games with sample questions or join your teacher’s Arcade unit. Practise reading aloud and conversation with SpeakCheck."
     },
     ja: {
-      title: "英語授業ツール・スピーキング評価とクイズゲーム | GyakutenEigo",
-      description: "SpeakCheckで英語のスピーキングを評価し、QuizStrikeで語彙や文法をクイズゲームで復習できます。先生が進行し、生徒はコードで参加します。"
+      title: "英語ゲームとスピーキング練習 | GyakutenEigo",
+      description: "5つのゲームで英語のクイズに挑戦。先生のコードで参加したり、サンプル問題で遊んだりできます。SpeakCheckで音読や英会話も練習できます。"
     },
-    image: "/assets/gyakuteneigo-logo-exact-hires.png"
+    image: "/arcade/island.webp"
   },
   "/speak": {
     en: {
@@ -28,17 +28,6 @@ const pages = {
       description: "先生が英語のスピーキング課題と評価基準を設定。生徒はコードで参加し、AIの会話相手と練習できます。先生は生徒の発話や評価結果を確認できます。"
     },
     image: "/assets/speaking/performance-teacher.png"
-  },
-  "/quiz-strike": {
-    en: {
-      title: "QuizStrike | Live multiplayer quiz games for classrooms",
-      description: "Host a classroom quiz game with a Study Set and let students join with a code. Review vocabulary and grammar in teams or explore official QuizStrike competitions."
-    },
-    ja: {
-      title: "QuizStrike | 授業で使える対戦型英語クイズゲーム",
-      description: "先生が学習セットを選び、生徒はコードで参加。語彙や文法をチーム対戦で復習できます。QuizStrikeの公式大会も探せます。"
-    },
-    image: "/assets/quizstrike-classroom-cover.webp"
   },
   "/about": {
     en: {

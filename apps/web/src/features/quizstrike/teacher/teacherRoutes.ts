@@ -43,10 +43,7 @@ export const teacherRouteState = (path: string): TeacherRouteState => {
   if (section === "discover") return { tab: "discover" };
   if (section === "library") return { tab: "library" };
   if (section === "reports") return { tab: "reports" };
-  if (section === "settings") return { tab: "settings" };
-  if (section === "competitions") return { tab: "tournaments" };
   if (section === "create") return { tab: "quizzes" };
-  if (section === "host") return { tab: "sessions", studySetId: segments[3] };
   if (section === "sets" && segments[3]) {
     return {
       tab: segments[4] === "edit" ? "quizzes" : "detail",
