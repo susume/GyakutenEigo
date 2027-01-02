@@ -357,6 +357,7 @@ function tick(w, a, d) {
   if (!w.lasers)
     Object.defineProperty(w, "lasers", { value: [], configurable: true });
   if (!w.live && w.wave === 1) w.lasers.length = 0;
+  if (w.gateShield > 0) w.gateShield = Math.max(0, w.gateShield - d);
   if (w.live && w.fast) d *= 2;
   for (let i = w.lasers.length - 1; i >= 0; i--) {
     const b = w.lasers[i];
@@ -386,10 +387,13 @@ function tick(w, a, d) {
       w.score += type.loot * 10;
       a.burst(x, y, "#ffe374", "+" + type.loot, 3);
     } else {
-      w.hp = Math.max(0, w.hp - type.leak);
+      if (!w.gateShield) w.hp = Math.max(0, w.hp - type.leak);
       w.leaks += type.leak;
-      a.hit();
-      a.burst(x, y, "#ff8796", "−" + type.leak + " ♥", 5);
+      if (w.gateShield) a.burst(x, y, "#aefaff", "Blocked", 5);
+      else {
+        a.hit();
+        a.burst(x, y, "#ff8796", "−" + type.leak + " ♥", 5);
+      }
     }
     w.units[i] = w.units.at(-1);
     w.units.pop();
@@ -404,6 +408,13 @@ function tick(w, a, d) {
 const selected = (w) => w.guns[w.pick];
 export const fort = {
   height: fieldHeight,
+  id: "fort",
+  revive(w) {
+    w.hp = 6;
+    w.fast = false;
+    w.gateShield = 3;
+    w.hint = "Gate repaired · 6 hearts";
+  },
   title: "Orchard Guard",
   genre: "TOWER DEFENCE",
   help: "Choose a tower icon and place it on grass. Guard the bottom-left gate. Defend 12 waves or try Endless. Start early for up to 8 gold. A perfect wave adds 6. Flyers follow the dotted shortcut. Select a tower to choose an upgrade path, aim or sell for 70%.",

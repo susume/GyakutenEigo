@@ -35,6 +35,27 @@ export function advanceQuizClock(game, w, seconds) {
     w.gate = { timed: true, title: "English break" };
   }
 }
+const requiredAnswers = 3;
+export function canContinue(game, w) {
+  if (!w.over) return false;
+  if (game.id === "fort") return w.hp === 0;
+  if (game.id === "bistro") return w.hearts === 0;
+  return true;
+}
+export function continueRun(game, w) {
+  if (
+    !game.revive ||
+    !canContinue(game, w) ||
+    w.continueCorrect !== requiredAnswers
+  )
+    return false;
+  delete w.continueCorrect;
+  delete w.over;
+  w.gate = null;
+  if (!game.eventQuiz && !game.levelQuiz) w.quizSeconds = 0;
+  game.revive(w);
+  return true;
+}
 export function mountSolo(game, w, root, unit, state, save, exit) {
   game.restore?.(w);
   const ctrl = new AbortController(),
@@ -265,14 +286,46 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     btn(overlay, "Resume", resume);
     btn(overlay, "Save & leave", exit, "quiet");
   }
+  function restart() {
+    const best = w.best,
+      quizSeconds = w.quizSeconds ?? 0;
+    for (const k of Object.keys(w)) delete w[k];
+    Object.assign(w, game.start(), { best, quizSeconds, started: true });
+    fx.length = 0;
+    persist();
+    refresh();
+    resume();
+  }
   function finishQuestion() {
+    if (w.continueCorrect != null) {
+      if (!continueRun(game, w)) return;
+      fx.length = 0;
+      shake = 0;
+    } else if (w.gate?.replay) return restart();
     w.gate = null;
     persist();
     refresh();
     resume();
   }
   function question() {
-    const gate = w.gate;
+    // Keep this separate from normal gates so loading a saved challenge
+    // never triggers an upgrade, restock or legacy save migration.
+    const continuing = w.continueCorrect != null;
+    if (continuing && w.continueCorrect === requiredAnswers) {
+      dialog("3 / 3 ✓", "Ready to return", game.status(w));
+      btn(overlay, "Resume", finishQuestion);
+      return;
+    }
+    const gate = continuing
+      ? {
+          title:
+            "Continue · " +
+            w.continueCorrect +
+            " / " +
+            requiredAnswers +
+            " correct",
+        }
+      : w.gate;
     if (gate.earned && gate.options) {
       dialog(
         "CORRECT  ✓",
@@ -300,11 +353,13 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     dialog(
       gate.title,
       q.prompt,
-      gate.options
-        ? "Answer correctly, then choose a weapon."
-        : gate.restock
-          ? "Answer correctly for +1 of every food."
-          : "Answer correctly to continue.",
+      continuing
+        ? "Get 3 right to resume. Mistakes won’t reset your count. · 3問正解で復活！"
+        : gate.options
+          ? "Answer correctly, then choose a weapon."
+          : gate.restock
+            ? "Answer correctly for +1 of every food."
+            : "Answer correctly to continue.",
     );
     const list = make(overlay, "div", "", "solo-answers");
     for (const i of order)
@@ -314,7 +369,10 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         const ok = i === q.answer;
         recordAnswer(state, index, ok, unit);
         if (ok) {
-          gate.earned = true;
+          if (continuing) {
+            w.continueCorrect++;
+            if (w.gate?.pondEvent === "heart") w.gate.earned = true;
+          } else gate.earned = true;
           if (gate.restock) game.completeRestock(w);
           if (gate.options && q.explanation) gate.explanation = q.explanation;
           sound(560, 0.16, 1400);
@@ -324,41 +382,77 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         if (ok && gate.options) return question();
 
         dialog(
-          ok
-            ? gate.restock
-              ? "RESTOCKED · +1 EACH"
-              : "CORRECT  ✓"
-            : "REVIEW · もう一度",
+          continuing
+            ? (ok ? "CORRECT ✓" : "REVIEW · もう一度") +
+                " · " +
+                w.continueCorrect +
+                " / " +
+                requiredAnswers
+            : ok
+              ? gate.restock
+                ? "RESTOCKED · +1 EACH"
+                : "CORRECT  ✓"
+              : "REVIEW · もう一度",
           q.choices[q.answer],
           q.explanation ||
             (!ok ? "Try the next question. Your game is paused." : ""),
         );
+        const more = continuing && w.continueCorrect < requiredAnswers;
         btn(
           overlay,
-          ok ? "Continue" : "Try again",
-          ok ? finishQuestion : question,
+          !ok
+            ? "Try again"
+            : more
+              ? "Next question"
+              : continuing
+                ? "Resume"
+                : "Continue",
+          !ok || more ? () => question() : finishQuestion,
         );
+        if (continuing && more) btn(overlay, "Save & leave", exit, "quiet");
       });
+    if (continuing) btn(overlay, "Back", () => interrupt(true), "quiet");
   }
-  function interrupt() {
+  function interrupt(showMenu = false) {
     stop();
-    // A final-heart quiz has to be resolved before offering a replay.
-    if (w.gate?.pondEvent) return question();
+    if (!showMenu && (w.continueCorrect != null || w.gate?.replay))
+      return question();
     if (w.over) {
       dialog(
         "SCORE " + w.score + "   ·   BEST " + w.best,
         w.over,
         game.status(w),
       );
-      btn(overlay, "Play again", () => {
-        const best = w.best,
-          quizSeconds = w.quizSeconds ?? 0;
-        for (const k of Object.keys(w)) delete w[k];
-        Object.assign(w, game.start(), { best, quizSeconds, started: true });
-        fx.length = 0;
-        persist();
-        resume();
-      });
+      const eligible = canContinue(game, w);
+      if (eligible) {
+        make(
+          overlay,
+          "p",
+          "Get 3 answers right to keep playing. · 3問正解で復活！",
+        );
+        btn(overlay, "Continue", () => {
+          if (!canContinue(game, w)) return;
+          w.continueCorrect ??= 0;
+          persist();
+          question();
+        });
+      }
+      btn(
+        overlay,
+        "Play again",
+        () => {
+          // The first continue question covers the last heart. Starting
+          // over in Pond Hop still requires the normal heart question.
+          delete w.continueCorrect;
+          if (w.gate?.pondEvent === "heart" && !w.gate.earned) {
+            w.gate.replay = true;
+            persist();
+            return question();
+          }
+          restart();
+        },
+        eligible ? "quiet" : "",
+      );
       btn(overlay, "Arcade", exit, "quiet");
     } else question();
   }

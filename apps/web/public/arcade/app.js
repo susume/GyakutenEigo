@@ -1,5 +1,10 @@
 import { fightCover } from "./ring.js";
-import { mountSolo, alignStreaks, chooseQuestion } from "./session.js";
+import {
+  canContinue,
+  mountSolo,
+  alignStreaks,
+  chooseQuestion,
+} from "./session.js";
 import { cover } from "./studio.js";
 const params = new URLSearchParams(location.search);
 const demo = params.get("demo") === "1" && !params.has("unit");
@@ -242,7 +247,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-25";
+const cacheName = "gyakuten-arcade-26";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -325,7 +330,10 @@ function showLibrary() {
     add(main, "p", medals.map((b) => "★ " + b).join("   ·   "), "medals");
   const resume = games.findIndex((g) => g.id === state.lastGame);
   if (resume >= 0) {
-    const b = button(main, "Continue " + games[resume].title + " →", () =>
+    const last = state.games[games[resume].slot];
+    const label =
+      last?.over && !canContinue(games[resume], last) ? "Replay " : "Continue ";
+    const b = button(main, label + games[resume].title + " →", () =>
       openGame(resume, b),
     );
   }
@@ -342,12 +350,12 @@ function showLibrary() {
     "p",
     "Master each item with " +
       modeFor(unit).repeats +
-      " correct answers in a row. Glow Grove and Skywatch 88 pause at level-up. Pond Hop pauses after each crossing or lost heart. The other games pause every 45 seconds of play. Café restocks also require an answer.",
+      " correct answers in a row. Glow Grove and Skywatch 88 pause at level-up. Pond Hop pauses after each crossing or lost heart. The other games pause every 45 seconds of play. Café restocks also require an answer. After a loss, choose Continue and get 3 answers right. Mistakes do not reset your progress.",
   );
   add(
     tips,
     "p",
-    "シューティングではレベルアップ時、Pond Hopでは池をクリアした時とハートを失った時、ほかのゲームでは45秒ごとにクイズが出ます。カフェの補充もクイズに正解するとできます。",
+    "シューティングではレベルアップ時、Pond Hopでは池をクリアした時とハートを失った時、ほかのゲームでは45秒ごとにクイズが出ます。カフェの補充もクイズに正解するとできます。ゲームオーバーの時は「Continue」を選んで3問正解すると復活できます。間違えても正解数は減りません。",
   );
   const featured = add(main, "div", "", "featured");
   games.forEach((g, i) => {
@@ -368,7 +376,7 @@ function showLibrary() {
         ? "Best " +
             Math.max(w.best || 0, w.score) +
             " · " +
-            (w.over ? (g.id === "jet" ? "Continue" : "Replay") : "Resume") +
+            (w.over ? (canContinue(g, w) ? "Continue" : "Replay") : "Resume") +
             " →"
         : g.art + " →",
     );

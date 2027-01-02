@@ -14,6 +14,8 @@ const api = {
 };
 import {
   advanceQuizClock,
+  canContinue,
+  continueRun,
   chooseQuestion,
 } from "../../apps/web/public/arcade/session.js";
 for (const game of [prism, bistro, fort]) {
@@ -452,7 +454,7 @@ test("Tower target modes cycle independently", () => {
   assert.equal(w.guns[0].priority, 1);
   assert.equal(w.guns[1].priority, 2);
 });
-test("Skywatch spends four two-star lives, reduces ranks and ends without a revival quiz", () => {
+test("Skywatch spends four two-star lives, reduces ranks and waits for an optional Continue", () => {
   const w = jet.start();
   Object.assign(w, {
     level: 8,
@@ -927,4 +929,127 @@ test("Pond Hop shortens logs and migrates a saved rider off a retired log tip", 
   pondSteps(w, 1);
   assert.equal(w.lives, 3);
   assert.equal(w.row, 4);
+});
+
+for (const game of [grove, jet, bistro, prism, pond, fort]) {
+  test(
+    game.title +
+      " requires three correct answers and resumes a saved loss once",
+    () => {
+      const w = game.start();
+      Object.assign(w, {
+        over: "Loss",
+        score: 710,
+        best: 950,
+        started: true,
+        continueCorrect: 2,
+      });
+      if (game === jet || game === grove)
+        Object.assign(w, {
+          level: 4,
+          round: 2,
+          xp: 2,
+          hp: 0,
+          ranks: [3, 2, 1, 1, 1],
+          loadout: [0, 1],
+          hazards: [{ x: w.x, y: w.y }],
+        });
+      if (game === jet) w.lives = 0;
+      if (game === pond)
+        Object.assign(w, {
+          level: 4,
+          checkpoint: true,
+          lives: 0,
+          gate: { pondEvent: "heart" },
+          row: 1,
+        });
+      if (game === fort)
+        Object.assign(w, {
+          wave: 7,
+          live: true,
+          left: 6,
+          hp: 0,
+          gold: 19,
+          guns: { 0: { kind: 1, lv: 2, branch: 0, cd: 0, pos: [285, 225] } },
+        });
+      if (game === bistro) {
+        w.hearts = 0;
+        w.served = 3;
+        w.clients[0].wait = 0.01;
+        w.stock[0] = 0;
+      }
+      if (game === prism) {
+        w.defeat = true;
+        w.hp = 0;
+        w.enemy = 12;
+        w.board[197] = 6;
+      }
+      const saved = JSON.parse(JSON.stringify(w));
+      game.restore(saved);
+      assert.ok(canContinue(game, saved));
+      assert.equal(continueRun(game, saved), false);
+      assert.equal(saved.over, "Loss");
+      saved.continueCorrect++;
+      assert.ok(continueRun(game, saved));
+      assert.equal(continueRun(game, saved), false);
+      assert.ok(!saved.gate && !saved.over && saved.continueCorrect == null);
+      assert.deepEqual([saved.score, saved.best], [710, 950]);
+      if (game === jet || game === grove) {
+        assert.deepEqual(
+          [saved.x, saved.y, saved.level, saved.xp, saved.round],
+          [w.x, w.y, 4, 2, 2],
+        );
+        assert.deepEqual(saved.ranks, w.ranks);
+        assert.deepEqual(saved.loadout, w.loadout);
+        assert.ok(saved.shield > 0 && saved.hp === 2 && !saved.hazards.length);
+        if (game === jet) assert.equal(saved.lives, 1);
+      }
+      if (game === pond)
+        assert.deepEqual([saved.row, saved.lives, saved.level], [5, 1, 4]);
+      if (game === fort) {
+        assert.deepEqual(saved.guns, w.guns);
+        assert.deepEqual(
+          [saved.wave, saved.left, saved.gold, saved.hp],
+          [7, 6, 19, 6],
+        );
+      }
+      if (game === bistro) {
+        assert.deepEqual(saved.stock, w.stock);
+        assert.equal(saved.served, 3);
+        assert.ok(saved.clients[0].wait >= 8);
+      }
+      if (game === prism) {
+        assert.deepEqual(saved.p, w.next);
+        assert.ok(!saved.defeat && saved.hp > 0);
+        assert.equal(saved.enemy, 12);
+        assert.equal(saved.board[197], 6);
+      }
+      game.tick(saved, api, 1 / 90);
+      assert.ok(!saved.over);
+    },
+  );
+}
+test("Full-board Continue keeps the blocked shape, queue and lower stack", () => {
+  const w = prism.start();
+  const { p, next } = w;
+  w.board.fill(1, 0, 50);
+  w.board[195] = 4;
+  w.over = "Board full · Knockout";
+  w.continueCorrect = 3;
+  assert.ok(continueRun(prism, w));
+  assert.equal(w.p, p);
+  assert.equal(w.next, next);
+  assert.ok(!w.board.slice(0, 50).some(Boolean));
+  assert.equal(w.board[195], 4);
+  prism.action(w, "Space", api);
+  assert.ok(!w.over);
+});
+test("Successful campaigns never offer revival", () => {
+  for (const game of [fort, bistro]) {
+    const w = game.start();
+    w.over = "Victory";
+    w.continueCorrect = 3;
+    assert.equal(canContinue(game, w), false);
+    assert.equal(continueRun(game, w), false);
+  }
 });
