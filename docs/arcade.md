@@ -38,7 +38,9 @@ Start the first wave manually. Between waves, spend kill and clear gold during t
 
 In Pudding Street, serve the next guest within five seconds to continue a combo. Gold orders have shorter patience and double tips. Start with one of each food. Burger, Sundae, Pizza and Fries unlock on days two through five. Stock carries over between days. Tap Restock, press R or tap an empty menu item and answer correctly to add one to each of the six stocks. In Prism Drop use Hold or C once per placement to set a piece aside or swap with the held piece.
 
-Skywatch starts with four aircraft and two stars per aircraft. Damage carries between waves. On losing an aircraft, all weapon ranks drop by one to a minimum of one, and Extra Shot, Rapid Fire and More Damage each lose one upgrade if available. The run ends when the fourth aircraft is lost.
+Skywatch starts with four aircraft and two stars per aircraft. Damage carries between waves. On losing an aircraft, all weapon ranks drop by one to a minimum of one, and Extra Shot, Rapid Fire and More Damage each lose one upgrade if available. After the last aircraft is lost, Continue requires three correct answers. Ordinary planes take at most three direct starter laser hits, fast planes two and heavy planes eight. A flagship arrives every third wave and tops out at 72 HP.
+
+Defeating a flagship clears hostile bullets and releases four pickups. Fly through them or let them home in automatically. Each drop contains a random weapon (duplicates gain a rank), four XP, a spare aircraft or shield, and a repair if damaged or a shield or points at full health. An extra aircraft is guaranteed on the last life, with a five-aircraft limit. Level-up questions wait until the pickups arrive.
 
 ### Prism Drop
 
