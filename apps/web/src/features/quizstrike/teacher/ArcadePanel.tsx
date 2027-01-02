@@ -1,3 +1,4 @@
+import { useSiteTranslation } from "../../../ui/siteTranslation";
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { api } from "../../../api/client";
@@ -39,11 +40,13 @@ type Row = {
 const path = "/api/arcade";
 
 export default function ArcadePanel({
-  sets, defaultSetId,
+  sets,
+  defaultSetId,
 }: {
   defaultSetId?: string;
   sets: readonly { id: string; title: string }[];
 }) {
+  const ja = useSiteTranslation().language === "ja";
   const [pace, setPace] = useState<keyof typeof modes>("balanced");
   const [units, list] = useState<Unit[]>([]);
   const [selected, select] = useState<Unit>();
@@ -88,29 +91,22 @@ export default function ArcadePanel({
     ? location.origin + "/arcade/?unit=" + selected.code
     : "";
   return (
-    <details open
-      style={{
-        padding: 18,
-        background: "#eff8ff",
-        color: "#142c4a",
-        borderRadius: 16,
-        overflow: "auto",
-      }}
+    <details
+      open
+      className="ge-units"
       onToggle={(e) => {
         if (e.currentTarget.open) void run(() => refresh());
       }}
     >
       <summary style={{ cursor: "pointer", fontWeight: 750 }}>
-        Gyakuten Arcade · Assign independent practice
+        {ja ? "アーケードの課題と結果" : "Arcade assignments and results"}
       </summary>
       <p>
-        Choose a text study set. Students can switch games. Glow Grove and
-        Skywatch 88 pause for one English question at level-up. Other games
-        pause every 45 seconds of play. Café restocks also require a correct
-        answer. Students answer correctly to resume.
+        {ja
+          ? "文字のみの学習セットを選んでください。生徒は同じ問題を好きなゲームで練習できます。"
+          : "Choose a text-only study set. Students can switch games without losing their progress."}
       </p>
       <form
-        style={{ display: "flex", gap: 12, flexWrap: "wrap" }}
         onSubmit={(e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
@@ -131,37 +127,51 @@ export default function ArcadePanel({
           });
         }}
       >
-        <select
-          required
-          name="set" defaultValue={defaultSetId}
-          aria-label="Study set"
-          style={{ maxWidth: "100%" }}
-        >
-          <option value="">Select a study set</option>
-          {sets.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.title}
-            </option>
-          ))}
-        </select>
         <label>
-          Practice pace{" "}
+          {ja ? "学習セット" : "Study set"}
+          <select
+            required
+            name="set"
+            defaultValue={defaultSetId}
+            aria-label={ja ? "学習セット" : "Study set"}
+            style={{ maxWidth: "100%" }}
+          >
+            <option value="">
+              {ja ? "セットを選択" : "Select a study set"}
+            </option>
+            {sets.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {ja ? "練習ペース" : "Practice pace"}{" "}
           <select
             value={pace}
             onChange={(e) => setPace(e.target.value as keyof typeof modes)}
           >
             {Object.entries(modes).map(([id, m]) => (
               <option value={id} key={id}>
-                {m.label}
+                {ja
+                  ? {
+                      balanced: "標準",
+                      relaxed: "ゆっくり",
+                      intensive: "集中",
+                    }[id as keyof typeof modes]
+                  : m.label}
               </option>
             ))}
           </select>
         </label>
         <span style={{ flexBasis: "100%" }}>
-          {modes[pace].repeats} consecutive correct answers per item
+          {ja
+            ? `各問題で連続${modes[pace].repeats}回正解すると習得です。`
+            : `${modes[pace].repeats} consecutive correct answers per item`}
         </span>
         <label>
-          Goal %{" "}
+          {ja ? "習得目標 %" : "Goal %"}{" "}
           <input
             name="goal"
             type="number"
@@ -173,7 +183,7 @@ export default function ArcadePanel({
           />
         </label>
         <label>
-          Minimum correct{" "}
+          {ja ? "最低正解数" : "Minimum correct"}{" "}
           <input
             type="number"
             name="minimum"
@@ -184,9 +194,12 @@ export default function ArcadePanel({
           />
         </label>
         <label>
-          Due (optional, local time) <input type="datetime-local" name="due" />
+          {ja ? "期限（任意・現地時間）" : "Due (optional, local time)"}{" "}
+          <input type="datetime-local" name="due" />
         </label>
-        <button disabled={busy}>Assign</button>
+        <button disabled={busy || !sets.length}>
+          {ja ? "課題を出す" : "Assign"}
+        </button>
       </form>
       {error && <p role="alert">{error}</p>}
       {selected && (
@@ -224,7 +237,7 @@ export default function ArcadePanel({
             disabled={busy}
             onClick={() => void run(() => open(selected))}
           >
-            Refresh progress
+            {ja ? "進捗を更新" : "Refresh progress"}
           </button>
           <label style={{ marginLeft: 12 }}>
             <input
@@ -232,17 +245,19 @@ export default function ArcadePanel({
               checked={ranked}
               onChange={(event) => rank(event.target.checked)}
             />{" "}
-            Show class leaderboard by mastery, then accuracy
+            {ja
+              ? "習得率・正答率順に表示"
+              : "Show class leaderboard by mastery, then accuracy"}
           </label>
           <table style={{ width: "100%", textAlign: "left" }}>
             <thead>
               <tr>
-                <th>Alias</th>
-                <th>Correct / attempts</th>
-                <th>Mastery</th>
-                <th>Last game</th>
-                <th>Best streak</th>
-                <th>Last sync</th>
+                <th>{ja ? "ニックネーム" : "Alias"}</th>
+                <th>{ja ? "正解数 / 解答数" : "Correct / attempts"}</th>
+                <th>{ja ? "習得率" : "Mastery"}</th>
+                <th>{ja ? "最後のゲーム" : "Last game"}</th>
+                <th>{ja ? "最高連続正解" : "Best streak"}</th>
+                <th>{ja ? "最終同期" : "Last sync"}</th>
               </tr>
             </thead>
             <tbody>
@@ -272,11 +287,14 @@ export default function ArcadePanel({
             </tbody>
           </table>
           <button
+            className="ge-delete"
             disabled={busy}
             onClick={() => {
               if (
                 confirm(
-                  "Delete assignment and all cloud saves? Offline copies remain on student devices.",
+                  ja
+                    ? "課題とクラウドの保存データを削除しますか？端末内のデータは残ります。"
+                    : "Delete assignment and all cloud saves? Offline copies remain on student devices.",
                 )
               )
                 void run(async () => {
@@ -285,7 +303,7 @@ export default function ArcadePanel({
                 });
             }}
           >
-            Delete assignment
+            {ja ? "課題を削除" : "Delete assignment"}
           </button>
         </>
       )}

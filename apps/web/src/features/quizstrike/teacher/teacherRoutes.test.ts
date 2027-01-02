@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { teacherRouteState, teacherTabPath } from "./teacherRoutes.js";
 
-test("teacher routes keep QuizStrike sections stable", () => {
+test("teacher bookmarks preserve study sets and retire live hosting", () => {
   assert.deepEqual(teacherRouteState("/quiz-strike/teacher"), { tab: "home" });
   assert.deepEqual(teacherRouteState("/quiz-strike/teacher/home"), {
     tab: "home",
@@ -12,13 +12,9 @@ test("teacher routes keep QuizStrike sections stable", () => {
     studySetId: "set-1",
   });
   assert.deepEqual(teacherRouteState("/quiz-strike/teacher/host/set-2"), {
-    tab: "sessions",
-    studySetId: "set-2",
+    tab: "home",
   });
-  assert.equal(
-    teacherTabPath("tournaments"),
-    "/quiz-strike/teacher/competitions",
-  );
+  assert.deepEqual(teacherRouteState("/quiz-strike/teacher/competitions"), {tab:"home"});
 });
 
 test("legacy Speaking teacher routes resolve to the unified dashboard", () => {

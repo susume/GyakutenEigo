@@ -16,7 +16,7 @@ import {
   type TeacherUser
 } from "@quizstrike/shared";
 import { ApiError, authApi, teacherApi } from "../../../api/client";
-import GyakutenEigoBrand from "../../../ui/GyakutenEigoBrand";
+
 import { StatusMessages } from "../../../ui/StatusMessages";
 import ArenaLoading from "../shared/ArenaLoading";
 import StudySetLibrary from "./StudySetLibrary";
@@ -64,7 +64,8 @@ function TeacherAuth({
   apiWakeState: ApiWakeState;
   speaking?: boolean;
 }) {
-  const { t } = useSiteTranslation();
+  const { t,language } = useSiteTranslation();
+  const ja=language==="ja";
   const [isSignup, setIsSignup] = useState(initialMode === "signup");
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -133,17 +134,11 @@ function TeacherAuth({
       : "Sign in";
 
   return (
-    <section className={`auth-layout quizstrike-auth-layout auth-game-first${speaking ? " speaking-auth" : ""}`}>
-      <aside className="auth-visual" aria-label={t("GyakutenEigo teacher workspace")}>
-        <img className="auth-visual-art" src="/arcade/island.webp" alt="" width={1672} height={941} fetchPriority="high" />
-        <div className="auth-visual-shade" aria-hidden="true" />
-        <div className="auth-visual-content">
-          <GyakutenEigoBrand className="auth-game-wordmark" />
-          <span className="auth-kicker">{t("Teacher dashboard")}</span>
-          <p className="auth-visual-title">{speaking ? <>{t("More speaking.")}<br />{t("For every student.")}</> : <>{t("One workspace.")}<br />{t("Every class.")}</>}</p>
-          <p>{speaking ? t("Choose a conversation, invite your students with a code, and see how they are doing in one classroom workspace.") : t("Assign Arcade units and speaking tasks from one dashboard.")}</p>
-          <span className="auth-tagline">{t("Games ready. Voices heard.")}</span>
-        </div>
+    <section className="ge-auth">
+      <aside>
+        <h2>{speaking ? "SpeakCheck" : "Gyakuten Arcade"}</h2>
+        <p>{speaking ? (ja?"課題を選んでコードを配り、生徒の発話を確認できます。":"Choose a task, share the code and review each student’s speaking.") : (ja?"同じ学習セットで、生徒は好きなゲームを選んで練習できます。":"Share one set of questions. Each student picks a game and practises at their own pace.")}</p>
+        <img src={speaking?"/arcade/speak.webp":"/arcade/island.webp"} alt=""/>
       </aside>
       <form className="panel form-panel auth-form-panel" onSubmit={submit}>
         <div className="auth-form-heading">
@@ -203,7 +198,8 @@ function TeacherAuth({
 }
 
 function TeacherDashboard({ teacher, onLogout, initialPath, onNavigate }: { teacher: TeacherUser; onLogout: () => void; initialPath: string; onNavigate: (path: string, mode?: "quizStrike" | "teacher") => void }) {
-  const { t } = useSiteTranslation();
+  const { t,language } = useSiteTranslation();
+  const ja=language==="ja";
   const initialRoute = useMemo(() => teacherRouteState(initialPath), [initialPath]);
   const [tab, setTab] = useState<TeacherTab>(initialRoute.tab);
   const [quizManagerRequest, setQuizManagerRequest] = useState<{ quizSetId?: string; mode: "create" | "edit" }>({ mode: "create" });
@@ -288,9 +284,13 @@ function TeacherDashboard({ teacher, onLogout, initialPath, onNavigate }: { teac
     >
       <StatusMessages error={status.error} message={t(status.message)} />
       {tab === "home" && <>
-        <section className="panel">
-          <h2>Gyakuten Arcade</h2>
-          <p>{t("Choose a study set, create a unit and share its code with your class.")}</p>
+        <section className="ge-start">
+          <h2>{ja?"授業の準備":"Plan your lesson"}</h2>
+          <ol>
+          <li>{ja?"学習セットを作成するか、ライブラリから選びます。":"Create a study set or pick one from your library."}</li>
+          <li>{ja?"下のフォームで目標を決め、課題を出します。":"Set a goal below and select Assign."}</li>
+          <li>{ja?"10文字のコードかQRコードを配ります。":"Share the 10-character code or QR code with your class."}</li>
+          </ol>
           <button className="primary" onClick={()=>openQuizManager()}>{t("Create Study Set")}</button>{" "}
           <button onClick={()=>navigateTeacherTab("library")}>{t("Library")}</button>{" "}
           <button onClick={()=>navigateTeacherTab("speaking")}>SpeakCheck</button>

@@ -47,8 +47,8 @@ import {
 import { ApiError, speakingApi } from "../../api/client";
 import GyakutenEigoBrand from "../../ui/GyakutenEigoBrand";
 import SiteLanguagePicker from "../../ui/SiteLanguagePicker";
-import PerformanceHeader from "../../ui/PerformanceHeader";
-import PublicHomepage from "../../ui/PublicHomepage";
+import ProductHubHeader from "../../ui/ProductHubHeader";
+import { useHydrated } from "../../ui/useHydrated";
 import { formatDuration } from "./speakingData";
 import { browserTtsProvider } from "./speakingProviders";
 import { testSpeakingMicrophone } from "./speakingPreflight";
@@ -137,7 +137,7 @@ export default function SpeakingPracticeApp({ initialPath }: { initialPath?: str
     const pathname = page ? publicPagePath(page.route, language) : normalizePath(target.pathname);
     const targetPath = `${pathname}${target.search}${target.hash}`;
     window.history.pushState(null, "", targetPath);
-    // Notify the outer product router too, including hub and QuizStrike links.
+    // Notify the outer product router too, including teacher links.
     window.dispatchEvent(new PopStateEvent("popstate"));
     setPath(appRoute(pathname));
     window.scrollTo(0, 0);
@@ -195,15 +195,34 @@ function SpeakingTopbar({ navigate, active = "home", teacher = false, student = 
 function SpeakingHome({ navigate }: { navigate: Navigate }) {
   const { language } = useSiteTranslation();
   const enabled = useReadingAvailability();
-  return <div className="speaking-home-page speaking-welcome">
-    <PerformanceHeader onNavigate={navigate} />
-    {enabled && <div className="speaking-reading-home-link"><button type="button" className="speaking-outline-button" onClick={() => navigate("/speak/read-aloud")}>{language === "ja" ? "音読チェック" : "Read Aloud"}</button></div>}
-    <PublicHomepage
-      variant="speaking"
-      onCreateMatch={() => navigate("/speak/teacher")}
-      onJoinGame={(code) => navigate(code ? `/speak/join/${encodeURIComponent(code)}` : "/speak/join")}
-      onTeacherLogin={() => navigate("/speak/teacher")}
-    />
+  const ready=useHydrated();
+  const ja=language==="ja";
+  return <div className="ge-speak-home">
+    <ProductHubHeader active="speaking" onLogin={()=>navigate("/speak/teacher")} onGetStarted={()=>navigate("/speak/teacher?auth=signup")}/>
+    <main className="arc-shell">
+      <section className="arc-wrap arc-hero" lang={language}>
+        <div>
+          <strong>SpeakCheck</strong>
+          <h1>{ja?"英語で":"Your turn"}<br/><em>{ja?"話してみよう！":"to speak."}</em></h1>
+          <p>{ja?"先生のコードを入力して、マイクの準備をしよう。":"Enter the code from your teacher. You’ll see the task and check your microphone before you start."}</p>
+          <form className="arc-code" onSubmit={event=>{
+            event.preventDefault();
+            const field=event.currentTarget.querySelector("input")!;
+            navigate("/speak/join/"+field.value.normalize("NFKC").toUpperCase());
+          }}>
+            <label htmlFor="task-code">{ja?"6文字の課題コード":"6-character task code"}</label>
+            <div><input id="task-code" required autoComplete="off" autoCapitalize="characters" pattern="[a-zA-Z0-9Ａ-Ｚａ-ｚ０-９]{6}" maxLength={6} placeholder="ABC123"/>
+            <button disabled={!ready}>{ja?"参加":"Join"} →</button></div>
+          </form>
+          {enabled && <a className="arc-try" href="/speak/read-aloud">{ja?"音読チェック":"Read Aloud"}</a>}
+        </div>
+        <img src="/arcade/speak.webp" alt="" fetchPriority="high"/>
+      </section>
+      <div className="arc-wrap arc-tools">
+       <section><h2>{ja?"話す前に":"Before you speak"}</h2><p>{ja?"静かな場所でヘッドセットをつけ、マイクの使用を許可してください。":"Find a quiet spot, put on your headphones and allow microphone access when prompted."}</p></section>
+       <section><h2>{ja?"先生の方へ":"For teachers"}</h2><p>{ja?"場面と評価基準を選び、コードを配って、生徒の解答を確認できます。":"Choose a scenario and rubric, share a code and review each student’s responses."}</p><a href="/teacher/speaking">{ja?"課題を管理":"Manage tasks"} →</a></section>
+      </div>
+    </main>
   </div>;
 }
 
@@ -507,7 +526,7 @@ function SpeakingJoinPage({ navigate, initialCode }: { navigate: Navigate; initi
     } finally { setJoining(false); }
   };
   if (joined) return <SpeakingPreActivityPageV2 navigate={navigate} joined={joined} />;
-  return <div className="speaking-page-shell speaking-join-page"><SpeakingTopbar navigate={navigate} active="join" student /><main className="speaking-join-layout"><section className="speaking-join-copy"><span className="speaking-eyebrow"><ScanLine size={15} aria-hidden="true" />{" "}{t("Student entry")}</span><h1>{t("Join your speaking task")}</h1><p>{t("Enter the code from your teacher.")}</p><p lang="ja">先生からのコードと、指定された名前・出席番号を入力してください。</p></section><form className="speaking-form-card" onSubmit={submit}><div className="speaking-form-heading"><span>{t("Join a classroom")}</span><h2>{initialCode ? t("Your teacher’s session") : t("Enter session code")}</h2><p>{initialCode ? t("Your code is already filled in. Add your name or student number below.") : t("Ask your teacher for the six-character code.")}</p></div><label htmlFor="speaking-activity-code">{t("Session code")}<input id="speaking-activity-code" required autoCapitalize="characters" spellCheck={false} enterKeyHint="next" pattern="[A-Z0-9]{6}" className="speaking-code-input" value={code} onChange={(event) => { setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)); setError(""); }} placeholder="ABC123" autoComplete="off" maxLength={6} /></label><label htmlFor="speaking-identifier">{t("Nickname or student number")}{" "}<small>{t("(if requested by your teacher)")}</small><input autoComplete="off" id="speaking-identifier" value={identifier} onChange={(event) => setIdentifier(event.target.value)} placeholder={t("e.g. Hana")} maxLength={80} /></label>{error && <p className="speaking-error" role="alert">{t(error)}</p>}<button className="speaking-primary-button speaking-wide-button" type="submit" disabled={joining || code.length !== 6}>{joining ? <><LoaderCircle size={18} className="speaking-spin" aria-hidden="true" />{t("Joining…")}</> : <><ArrowRight size={18} aria-hidden="true" />{t("Join speaking task")}</>}</button><p className="speaking-privacy-note"><ShieldIcon /><span>{t("Your teacher can review your conversation and feedback. The app does not retain conversation recordings.")}</span></p></form></main><div className="speaking-join-footer"><button type="button" className="speaking-text-button" onClick={() => navigate("/speak")}><ArrowLeft size={16} aria-hidden="true" />{t("Back to Speaking Tasks")}</button></div></div>;
+  return <div className="speaking-page-shell speaking-join-page"><ProductHubHeader active="speaking" onLogin={()=>navigate("/speak/teacher")} onGetStarted={()=>navigate("/speak/teacher?auth=signup")}/><main className="speaking-join-layout"><section className="speaking-join-copy"><span className="speaking-eyebrow"><ScanLine size={15} aria-hidden="true" />{" "}{t("Student entry")}</span><h1>{t("Join your speaking task")}</h1><p>{t("Enter the code from your teacher.")}</p><p lang="ja">先生からのコードと、指定された名前・出席番号を入力してください。</p><img className="ge-join-art" src="/arcade/speak.webp" alt=""/></section><form className="speaking-form-card" onSubmit={submit}><div className="speaking-form-heading"><span>{t("Join a classroom")}</span><h2>{initialCode ? t("Your teacher’s session") : t("Enter session code")}</h2><p>{initialCode ? t("Your code is already filled in. Add your name or student number below.") : t("Ask your teacher for the six-character code.")}</p></div><label htmlFor="speaking-activity-code">{t("Session code")}<input id="speaking-activity-code" required autoCapitalize="characters" spellCheck={false} enterKeyHint="next" pattern="[A-Z0-9]{6}" className="speaking-code-input" value={code} onChange={(event) => { setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)); setError(""); }} placeholder="ABC123" autoComplete="off" maxLength={6} /></label><label htmlFor="speaking-identifier">{t("Nickname or student number")}{" "}<small>{t("(if requested by your teacher)")}</small><input autoComplete="off" id="speaking-identifier" value={identifier} onChange={(event) => setIdentifier(event.target.value)} placeholder={t("e.g. Hana")} maxLength={80} /></label>{error && <p className="speaking-error" role="alert">{t(error)}</p>}<button className="speaking-primary-button speaking-wide-button" type="submit" disabled={joining || code.length !== 6}>{joining ? <><LoaderCircle size={18} className="speaking-spin" aria-hidden="true" />{t("Joining…")}</> : <><ArrowRight size={18} aria-hidden="true" />{t("Join speaking task")}</>}</button><p className="speaking-privacy-note"><ShieldIcon /><span>{t("Your teacher can review your conversation and feedback. The app does not retain conversation recordings.")}</span></p></form></main><div className="speaking-join-footer"><button type="button" className="speaking-text-button" onClick={() => navigate("/speak")}><ArrowLeft size={16} aria-hidden="true" />{t("Back to Speaking Tasks")}</button></div></div>;
 }
 
 function ShieldIcon() { return <span className="speaking-privacy-dot" aria-hidden="true"><CircleCheck size={14} /></span>; }
@@ -674,7 +693,7 @@ function SpeakingPreActivityPageV2({ navigate, joined }: { navigate: Navigate; j
             <p>{t("Allow the microphone, then say a few words.")}<br />{t("Headphones are recommended in class.")}</p>
             <p lang="ja" className="speaking-operational-help">マイクを許可して、短く声を出してください。<br />ヘッドフォンの使用をおすすめします。</p>
           </div>
-          <img className="speaking-prep-art" src="/assets/speaking/microphone-ready.webp" alt="" width={118} height={118} />
+          <img className="speaking-prep-art" src="/arcade/speak.webp" alt="" width={118} height={118} />
         </div>
 
         <div className={"speaking-microphone-meter speaking-microphone-meter-" + micState} aria-live="polite" aria-label={t(microphoneStatus)}>

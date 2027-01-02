@@ -1,57 +1,87 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Gyakuten Arcade</title>
-  <link rel="stylesheet" href="./style.css" />
-  <header>
-    <a href="./">✦ GYAKUTEN <b>ARCADE</b></a
-    ><small id="status" role="status"></small>
-  </header>
-  <main id="main">
-    <section id="join">
-      <small>ENGLISH PRACTICE　/　英語練習</small>
-      <h1>Pick your game.</h1>
-      <p>
-        Enter your teacher’s code to begin. <br />先生のコードを入力しよう。
-      </p>
-      <form>
-        <label
-          >Assignment code · コード<input
-            id="code"
-            required
-            maxlength="10"
-            pattern="[a-fA-F0-9]{10}"
-            autocomplete="off"
-        /></label>
-        <label
-          >Class alias · ニックネーム<input
-            id="alias"
-            required
-            maxlength="20"
-            placeholder="S12"
-            autocomplete="off"
-        /></label>
-        <label
-          >Recovery key · 復元キー (optional)<input
-            id="key"
-            maxlength="32"
-            autocomplete="off"
-            placeholder="Leave blank on first visit"
-        /></label>
-        <label
-          ><input type="checkbox" id="remember" /> Remember on my personal
-          device</label
-        >
-        <button>Enter arcade →</button>
-      </form>
-      <a class="try" href="./?demo=1"
-        >Try the games without a code →<br /><small
-          >おためしプレイ ・ Sample questions</small
-        ></a
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gyakuten Arcade | English games</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand" aria-label="GyakutenEigo home"
+        ><svg viewBox="0 0 32 32" aria-hidden="true" width="36" height="36">
+          <path
+            d="M9 8H23Q27 8 28 16T27 24Q25 26 20 21H12Q7 26 5 24Q2 23 4 15T9 8ZM8 15H14M11 12V18M21 16h.3M24 13h.3"
+            stroke="currentColor"
+            stroke-width="2.4"
+            fill="none"
+            stroke-linecap="round"
+          /></svg
+        >Gyakuten<b>Eigo</b></a
       >
-      <p id="error" role="alert"></p>
-    </section>
-  </main>
-  <script type="module" src="./app.js"></script>
+      <small id="status" role="status"></small>
+      <a href="./">Arcade</a>
+    </header>
+    <main id="main">
+      <section id="join">
+        <div class="intro">
+          <h1>Join your <b>class.</b></h1>
+          <p>
+            Enter your teacher’s code and nickname. Then pick any game to
+            practise your unit.
+          </p>
+          <p lang="ja">
+            先生のコードとニックネームを入力して、好きなゲームで練習しよう。
+          </p>
+          <img src="./island.webp" width="1440" height="960" alt="" />
+        </div>
+        <div class="entry">
+          <form>
+            <label
+              >Class code · コード<input
+                id="code"
+                required
+                maxlength="10"
+                pattern="[a-fA-F0-9]{10}"
+                placeholder="10 characters · 10文字"
+                autocapitalize="characters"
+                autocomplete="off"
+                spellcheck="false"
+            /></label>
+            <label
+              >Nickname · ニックネーム<input
+                id="alias"
+                required
+                maxlength="20"
+                placeholder="e.g. S12"
+                autocomplete="off"
+            /></label>
+            <details>
+              <summary>Restore progress · データの復元</summary>
+              <label
+                >Recovery key · 復元キー<input
+                  id="key"
+                  maxlength="32"
+                  autocomplete="off"
+                  placeholder="32 characters · 32文字"
+              /></label>
+            </details>
+            <label class="remember"
+              ><input type="checkbox" id="remember" /><span
+                >Remember me on this device<br /><small
+                  >自分専用の端末でのみ保存</small
+                ></span
+              ></label
+            >
+            <p id="error" role="alert"></p>
+            <button>Enter Arcade · 参加する →</button>
+          </form>
+          <a class="try" href="./?demo=1"
+            >Play without a code · おためしプレイ</a
+          >
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
 </html>

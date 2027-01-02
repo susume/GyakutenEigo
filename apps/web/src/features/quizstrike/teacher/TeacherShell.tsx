@@ -16,7 +16,7 @@ import type {
   TeacherPrimaryTab,
   TeacherTab,
 } from "./teacherRoutes";
-import GyakutenEigoBrand from "../../../ui/GyakutenEigoBrand";
+
 import SiteLanguagePicker from "../../../ui/SiteLanguagePicker";
 
 type TeacherShellProps = {
@@ -64,7 +64,7 @@ export default function TeacherShell({
     }}>
       <header className="dashboard-brand-row">
         <h1>
-          <GyakutenEigoBrand className="dashboard-brand-logo" />
+          <a className="ge-teacher-brand" href="/">Gyakuten<b>Eigo</b></a>
           <small>{t("Teacher dashboard")}</small>
         </h1>
         <div className="dashboard-account-area">

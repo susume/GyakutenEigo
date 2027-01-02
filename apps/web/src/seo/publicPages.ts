@@ -27,7 +27,7 @@ const pages = {
       title: "SpeakCheck | 授業で使える英語スピーキングテスト・評価",
       description: "先生が英語のスピーキング課題と評価基準を設定。生徒はコードで参加し、AIの会話相手と練習できます。先生は生徒の発話や評価結果を確認できます。"
     },
-    image: "/assets/speaking/performance-teacher.png"
+    image: "/arcade/speak.webp"
   },
   "/about": {
     en: {

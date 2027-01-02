@@ -479,3 +479,301 @@ body[data-site="product-hub"],
     transition: none;
   }
 }
+/* Shared classroom surfaces. Keep game and recording controls independent. */
+body[data-theme] .ge-site {
+  --color-surface-page: #fff7e9;
+  --color-surface-subtle: #f9f6ff;
+  --color-text-strong: #221b49;
+  --color-text: #423956;
+  --color-text-muted: #5d536d;
+  --color-action: #007463;
+  --color-action-hover: #075349;
+  --ge-speaking: #007463;
+  --ge-speaking-soft: #d5faee;
+  --color-border: #ded9e7;
+  --radius-panel: 21px;
+  --radius-control: 13px;
+  --font-sans: Nunito, system-ui, sans-serif;
+}
+body[data-theme]
+  .ge-site
+  :is(
+    .ge-about-page,
+    .ge-lessons-page,
+    .speaking-app,
+    .speaking-page-shell,
+    .workspace,
+    .app-shell:has(.ge-auth)
+  ) {
+  background: #fff7e9;
+  color: #221b49;
+  font-family: var(--font-sans);
+}
+body[data-theme]
+  .ge-site
+  :is(
+    .ge-about-hero,
+    .ge-lessons-hero,
+    .ge-speak-home,
+    .ge-auth,
+    .ge-start,
+    .speaking-join-copy
+  )
+  :is(h1, h2) {
+  font-family: var(--font-sans);
+  font-weight: 1000;
+  color: #221b49;
+  letter-spacing: -0.045em;
+}
+body[data-theme] .ge-site .ge-speak-home .arc-hero h1 {
+  line-height: 1.06;
+  margin: 10px 0;
+}
+body[data-theme] .ge-site .ge-speak-home .arc-hero:lang(ja) h1 {
+  line-height: 1.3;
+}
+.ge-speak-home .arc-hero strong {
+  color: #007463;
+  font-size: 22px;
+}
+.ge-speak-home .arc-code {
+  margin-bottom: 22px;
+}
+.ge-speak-home .arc-tools {
+  padding-top: 8px;
+}
+body[data-theme] .ge-site .ge-speak-home .arc-code input {
+  font:
+    800 18px Nunito,
+    system-ui,
+    sans-serif;
+  color: #221b49;
+  background: white;
+  border: 0;
+  min-width: 0;
+}
+body[data-theme] .ge-site .ge-speak-home .arc-code button {
+  background: #ffbd38;
+  color: #221b49;
+}
+body[data-theme]
+  .ge-site
+  :is(
+    .ge-about-profile,
+    .ge-lessons-hero-price,
+    .ge-auth .auth-form-panel,
+    .speaking-join-page .speaking-form-card,
+    .speaking-prep-card,
+    .speaking-result-panel,
+    .ge-start,
+    .ge-units
+  ) {
+  background: white;
+  border: 2px solid #221b49;
+  color: #221b49;
+  box-shadow: 0 5px #221b49;
+  border-radius: 22px;
+}
+body[data-theme] .ge-site .ge-about-profile,
+body[data-theme] .ge-site .ge-start {
+  background: #d7f9ee;
+}
+body[data-theme] .ge-site .ge-lessons-hero-price {
+  background: #eee6ff;
+}
+body[data-theme] .ge-site .ge-lessons-hero-price :is(strong, span, p) {
+  color: #221b49;
+}
+.ge-auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  width: min(1050px, 91%);
+  align-items: center;
+  margin: auto;
+  gap: 5%;
+  padding: 52px 0;
+}
+.ge-auth aside h2 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 54px);
+  line-height: 1.1;
+}
+.ge-auth aside p {
+  font-size: 19px;
+  line-height: 1.5;
+  color: #514767;
+  max-width: 42ch;
+}
+.ge-auth aside img,
+.ge-join-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 500px;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel {
+  margin: 0;
+  padding: clamp(18px, 3vw, 34px);
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel h1 {
+  font-size: clamp(24px, 2.2vw, 32px);
+  line-height: 1.2;
+  margin: 4px 0;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel label {
+  font-size: 16px;
+  font-weight: 800;
+  color: #221b49;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel input {
+  min-height: 46px;
+  border-radius: 12px;
+}
+body[data-theme] .ge-site .ge-auth .auth-form-panel button.primary,
+body[data-theme] .ge-site .ge-units form button,
+body[data-theme] .ge-site .ge-start button.primary,
+body[data-theme] .ge-site .speaking-join-page button.speaking-primary-button {
+  background: #ffbf3e;
+  border: 2px solid #221b49;
+  border-radius: 13px;
+  box-shadow: 0 3px #221b49;
+  color: #221b49;
+  font-weight: 900;
+  min-height: 46px;
+}
+.ge-site .speaking-app .speaking-join-page {
+  padding: 0;
+}
+.ge-site .speaking-app .speaking-join-page .speaking-join-layout {
+  margin: auto;
+  align-items: center;
+  padding-block: 45px;
+}
+.ge-site .speaking-app .speaking-prep-art {
+  width: 155px;
+  height: auto;
+  object-fit: contain;
+  border-radius: 14px;
+}
+.ge-site .ge-start,
+.ge-site .ge-units {
+  margin: 0 0 24px;
+  padding: clamp(16px, 2.4vw, 32px);
+  max-width: 100%;
+  min-width: 0;
+  overflow: auto;
+}
+.ge-site .ge-start h2 {
+  font-size: 30px;
+  margin: 0;
+}
+.ge-site .ge-start ol {
+  display: grid;
+  gap: 8px;
+  line-height: 1.5;
+  padding-left: 22px;
+  font-size: 16px;
+  margin: 15px 0;
+}
+.ge-site .ge-start button,
+.ge-site .ge-units button {
+  background: #271f50;
+  color: white;
+  border-radius: 12px;
+  font-weight: 850;
+  padding: 10px 16px;
+  min-height: 44px;
+  margin: 4px 4px 4px 0;
+}
+.ge-site .ge-units summary {
+  font-size: 22px;
+  font-weight: 950;
+  cursor: pointer;
+}
+.ge-site .ge-units p {
+  color: #504564;
+  line-height: 1.5;
+  margin: 14px 0;
+}
+.ge-site .ge-units form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  align-items: end;
+  gap: 15px;
+}
+.ge-site .ge-units form span {
+  grid-column: 1/-1;
+}
+.ge-site .ge-units label {
+  display: grid;
+  gap: 6px;
+  font-weight: 800;
+  min-width: 0;
+  color: #221b49;
+}
+.ge-site .ge-units :is(select, input:not([type="checkbox"])) {
+  width: 100%;
+  min-width: 0;
+  background: #fffcf6;
+  color: #221b49;
+  font: inherit;
+  min-height: 44px;
+  padding: 7px;
+  border: 1px solid #958dac;
+  border-radius: 10px;
+}
+.ge-site .ge-units a {
+  overflow-wrap: anywhere;
+  color: #00685a;
+}
+.ge-site .ge-units table {
+  margin-block: 18px;
+  min-width: 590px;
+}
+.ge-site .ge-units button.ge-delete {
+  color: #992020;
+  background: #fff1ef;
+  border: 1px solid;
+}
+.ge-site .ge-units label:has(input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+}
+.ge-site .ge-teacher-brand {
+  color: #221b49;
+  text-decoration: none;
+  font:
+    1000 23px Nunito,
+    system-ui;
+  letter-spacing: -1px;
+}
+.ge-teacher-brand b {
+  color: #007463;
+}
+@media (max-width: 800px) {
+  .ge-auth {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    max-width: 480px;
+    padding: 20px 0;
+  }
+  .ge-auth aside img,
+  .ge-join-art {
+    display: none;
+  }
+  .ge-auth aside p {
+    font-size: 16px;
+    margin: 6px 0;
+  }
+  .ge-site .speaking-app .speaking-join-page .speaking-join-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 91%;
+    gap: 15px;
+    padding: 15px 0 28px;
+  }
+}
