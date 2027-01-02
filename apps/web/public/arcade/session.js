@@ -28,7 +28,7 @@ export function chooseQuestion(unit, state, last) {
 }
 // Use visible play time, independent of capped physics steps and frame rate.
 export function advanceQuizClock(game, w, seconds) {
-  if (game.levelQuiz || w.over || w.gate) return;
+  if (game.levelQuiz || game.eventQuiz || w.over || w.gate) return;
   w.quizSeconds = (w.quizSeconds ?? 0) + seconds;
   if (w.quizSeconds + 1e-8 >= 45) {
     w.quizSeconds = 0;
@@ -339,6 +339,8 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   }
   function interrupt() {
     stop();
+    // A final-heart quiz has to be resolved before offering a replay.
+    if (w.gate?.pondEvent) return question();
     if (w.over) {
       dialog(
         "SCORE " + w.score + "   ·   BEST " + w.best,
@@ -467,7 +469,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   else {
     dialog(game.genre, game.title, game.help);
     const instructions = {
-      pond: "矢印キーかタップでジャンプ。虫をよけ、丸太に乗ってピンクの花を目指そう。旗のある岸が中間地点。ホタルを3匹集めてゴールするとハートが1つ回復！45秒ごとに英語クイズが出るよ。",
+      pond: "矢印キーかタップでジャンプ。虫をよけ、丸太に乗ってピンクの花を目指そう。旗のある岸が中間地点。ホタルを3匹集めてゴールするとハートが1つ回復！池をクリアした時とハートを失った時に英語クイズが出るよ。",
       grove:
         "ドラッグで移動し、星を集めてボスを倒そう。武器は自動で発射。レベルアップ時に英語の問題に正解して武器を選ぼう。",
       jet: "ドラッグか矢印キーで移動。パルスで敵の弾を消せるよ。レベルアップ時に英語の問題に正解して武器を選ぼう。",

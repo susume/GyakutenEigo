@@ -47,9 +47,7 @@ export function lane(level, row) {
   const gap = water
     ? 320 + (seed % 3) * 18
     : 330 + (seed % 81) - Math.min(72, level * 6);
-  const half = water
-    ? 107 - Math.min(34, (level - 1) * 4)
-    : 31 + 5 * (seed % 3);
+  const half = water ? 74 - Math.min(24, (level - 1) * 3) : 31 + 5 * (seed % 3);
   // Leave a clear route for the first two hops while learning the controls.
   const offset =
     level === 1 && row === 9
@@ -104,6 +102,12 @@ function lose(w, a, why) {
   a.hit();
   a.sound(310, 0.3, 86);
   w.lives--;
+  w.gate = {
+    pondEvent: "heart",
+    title: w.lives
+      ? "Heart lost · ハートを失った"
+      : "Last heart · 最後のハート",
+  };
   w.combo = 0;
   w.hop = w.next = null;
   if (!w.lives) {
@@ -187,6 +191,10 @@ function tick(w, a, dt) {
     w.bonus = 200 + (w.flies === 7 ? 300 : 0);
     w.score += w.bonus;
     w.clear = 1.4;
+    w.gate = {
+      pondEvent: "clear",
+      title: "Pond " + w.level + " cleared! · クリア！",
+    };
     w.next = null;
     if (w.flies === 7) w.lives = Math.min(3, w.lives + 1);
     a.burst(w.x, Y(0), "#fff29a", "", 32, 80);
@@ -350,16 +358,8 @@ function paint(c, w) {
     disk(c, "#37456a", 323 + i * 38, 38, 15);
     star(c, 323 + i * 38, 38, 13, w.flies & (1 << i) ? "#ffda4f" : "#7482a1");
   }
-  txt(c, String(w.score), 526, 38, 28, "#fff", "right");
-  rect(c, "#313c64", 550, 15, 154, 45, 15);
-  txt(
-    c,
-    "Quiz " + Math.ceil(45 - (w.quizSeconds || 0)) + "s",
-    627,
-    38,
-    23,
-    "#f9e697",
-  );
+  txt(c, "SCORE", 489, 38, 21, "#a7ffe4");
+  txt(c, String(w.score), 694, 38, 30, "#fff", "right");
   if (w.clear > 0 || w.flash > 0 || w.grace > 0.45) {
     rect(c, "#1c254bec", 135, 485, 450, 58, 20);
     txt(
@@ -380,7 +380,8 @@ export const pond = {
   title: "Pond Hop",
   genre: "RIVER CROSSING",
   height: 800,
-  help: "Hop to a pink lotus. Dodge beetles and ride the logs. Tap toward a destination or use the arrows. Reach the flag to save your place. Catch all 3 fireflies for a bonus and a heart! Answer an English question every 45 seconds.",
+  eventQuiz: true,
+  help: "Hop to a pink lotus. Dodge beetles and ride the logs. Tap toward a destination or use the arrows. Reach the flag to save your place. Catch all 3 fireflies for a bonus and a heart! Answer a question after each crossing or lost heart.",
   buttons: [
     ["ArrowLeft", "←"],
     ["ArrowUp", "↑"],
@@ -390,6 +391,19 @@ export const pond = {
   start,
   restore(w) {
     w.next = null;
+    // Retire old timed questions without discarding progress or new event questions.
+    if (w.gate?.timed) w.gate = null;
+    delete w.quizSeconds;
+    // A save on an old log tip may now be over water. Return to safe footing.
+    const l = lane(w.level, w.row);
+    if (l?.water && !w.hop && !w.over) {
+      const offset = distance(l, w.time, w.x);
+      if (Math.abs(offset) > l.half - 5) {
+        const center = w.x - offset;
+        w.x = center >= 26 && center <= 694 ? center : 360;
+        if (w.x !== center) w.row = w.checkpoint ? 5 : 10;
+      }
+    }
   },
   action: move,
   tick,

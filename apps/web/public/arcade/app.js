@@ -242,7 +242,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-22";
+const cacheName = "gyakuten-arcade-23";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -342,12 +342,12 @@ function showLibrary() {
     "p",
     "Master each item with " +
       modeFor(unit).repeats +
-      " correct answers in a row. Glow Grove and Skywatch 88 pause at level-up. Other games pause every 45 seconds of play. Café restocks also require an answer.",
+      " correct answers in a row. Glow Grove and Skywatch 88 pause at level-up. Pond Hop pauses after each crossing or lost heart. The other games pause every 45 seconds of play. Café restocks also require an answer.",
   );
   add(
     tips,
     "p",
-    "シューティングではレベルアップ時、ほかのゲームでは45秒ごとにクイズが出ます。カフェの補充もクイズに正解するとできます。",
+    "シューティングではレベルアップ時、Pond Hopでは池をクリアした時とハートを失った時、ほかのゲームでは45秒ごとにクイズが出ます。カフェの補充もクイズに正解するとできます。",
   );
   const featured = add(main, "div", "", "featured");
   games.forEach((g, i) => {
