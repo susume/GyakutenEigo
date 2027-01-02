@@ -46,6 +46,18 @@ function evolution(id, stars, sky) {
   ][id];
 }
 const blastRadius = (step) => [75, 80, 92, 106][step];
+// Skywatch pilots have only a few seconds to line up an aircraft.
+// Keep ordinary targets within 1–3 direct laser hits, even after a rank loss.
+export function skyHealth(kind, round, level) {
+  const progress = (round - 1) * 0.45 + (level - 1) * 0.55;
+  if (kind === 3)
+    return Math.min(72, Math.round(19 + round * 2.2 + level * 0.9));
+  if (kind === 2) return Math.min(8, 3 + Math.floor(progress / 3.5));
+  if (kind === 1) return progress < 10 ? 1 : 2;
+  return (
+    1 + Math.min(2, Math.round((Math.max(0, progress - 3.3) * 10) / 9) / 10)
+  );
+}
 const bossNames = ["Thorn King", "Moon Moth", "Storm Fox"];
 const power = (w, type) =>
   1 +
@@ -108,13 +120,13 @@ function shoot(w, sky, angle, type) {
   const cap = size === 1 ? 40 : 96;
   if (w.shots.length > cap) w.shots.splice(0, w.shots.length - cap);
   return (
-    (interval[type] * (1 + 0.27 * (size - 1))) /
+    (interval[type] * (1 + (sky ? 0.19 : 0.27) * (size - 1))) /
     (1 + (sky ? 0.08 : 0.12) * Math.min(4, w.skills[1]))
   );
 }
 function strike(w, sky, b, e) {
   const id = b.type ?? 0;
-  const base = [1, 1, 1.6, 1.8, sky ? 2.55 : 1][id];
+  const base = [1, 1, 1.6, 1.8, sky ? 2 : 1][id];
   const side = b.side
     ? id === 2
       ? 0.15
@@ -122,19 +134,14 @@ function strike(w, sky, b, e) {
         ? 0.76
         : 0.48
     : 1;
-  // Keep a single laser hit lethal against the weakest aircraft, but limit
-  // stacked damage and overlapping fan shots against heavy targets.
-  const damage =
-    (sky
-      ? (id === 4 ? 2 : base) *
-        (1 + 0.55 * (power(w, id) - 1)) *
-        (b.side ? side * 0.6 : 1)
-      : base * power(w, id) * side) /
-    (1 + 0.085 * (arsenal(w).length - 1));
-  e.hp -=
-    sky && !b.side && e.max === 1
-      ? Math.max(1, damage)
-      : damage * (b.share ?? 1);
+  // Skywatch already slows each gun as the rack grows. Keep direct hits
+  // at full strength so stacking weapons cannot lose a one-hit kill.
+  const damage = sky
+    ? base *
+      (1 + 0.55 * (power(w, id) - 1) + 0.065 * Math.min(5, rank(w, id) - 1)) *
+      (b.side ? side * 0.6 : 1)
+    : (base * power(w, id) * side) / (1 + 0.085 * (arsenal(w).length - 1));
+  e.hp -= damage * (b.share ?? 1);
   if (id === 3)
     for (const other of w.enemies) {
       const r = dist(other, b);
@@ -153,9 +160,12 @@ function spawn(w, sky) {
   let x = 34 + Math.random() * 652,
     y = 32;
   if (!sky) [x, y] = approach(w, 310 + Math.random() * 65);
-  const hp = Math.round(
-    (kind === 2 ? 3 : 1) * (1 + 0.16 * (w.round - 1) + 0.32 * (w.level - 1)),
-  );
+  const hp = sky
+    ? skyHealth(kind, w.round, w.level)
+    : Math.round(
+        (kind === 2 ? 3 : 1) *
+          (1 + 0.16 * (w.round - 1) + 0.32 * (w.level - 1)),
+      );
   w.enemies.push({
     x,
     y,
@@ -197,6 +207,91 @@ function losePlane(w) {
     w.lives +
     (w.lives === 1 ? " life left" : " lives left");
 }
+// The flagship's four pickups are independent of ordinary XP stars. Store
+// the actual roll and flight progress so pausing or reloading never rerolls.
+const prizeArt = {
+  life: ["1 UP", "#ff91b5", "Life +1"],
+  repair: ["+ HP", "#7affb0", "Repair"],
+  shield: ["◆", "#7feaff", "Shield"],
+  xp: ["★", "#ffdf66", "4 XP"],
+  points: ["+", "#ffb57a", "500 pts"],
+};
+function dropCargo(w, boss) {
+  const ids = [0, 1, 2, 3, 4],
+    missing = ids.filter((id) => !arsenal(w).includes(id));
+  const weapon = pick(missing.length && Math.random() < 0.7 ? missing : ids);
+  const life = w.lives < 5 && (w.lives <= 1 || Math.random() < 0.55);
+  const types = [
+    "weapon",
+    life ? "life" : "shield",
+    w.hp < 2 ? "repair" : life && Math.random() < 0.5 ? "shield" : "points",
+    "xp",
+  ];
+  w.cargo = types.map((kind, i) => ({
+    kind,
+    ...(kind === "weapon" ? { weapon } : {}),
+    x: boss.x,
+    y: boss.y,
+    age: 0,
+    slot: i,
+  }));
+  w.hazards = [];
+  w.shield = Math.max(w.shield, 3.6);
+}
+function flyCargo(w, a, d, equip) {
+  for (let i = w.cargo.length - 1; i >= 0; i--) {
+    const item = w.cargo[i];
+    item.age += d;
+    if (item.age < 1.6 + item.slot * 0.36) {
+      const k = 1 - Math.exp(-7 * d);
+      item.x += (165 + item.slot * 130 - item.x) * k;
+      item.y +=
+        (140 +
+          45 * item.age +
+          Math.sin((item.slot * Math.PI) / 3) * 28 -
+          item.y) *
+        k;
+      if (item.age < 0.6 || dist(item, w) > 32) continue;
+    } else {
+      const k = 1 - Math.exp(-9 * d);
+      item.x += (w.x - item.x) * k;
+      item.y += (w.y - item.y) * k;
+      if (dist(item, w) > 34 && item.age < 3.5) continue;
+    }
+    w.cargo.splice(i, 1);
+    if (item.kind === "weapon") {
+      equip(w, item.weapon);
+      a.cue?.("upgrade");
+      continue;
+    }
+    if (item.kind === "life") w.lives = Math.min(5, w.lives + 1);
+    if (item.kind === "repair") w.hp = Math.min(w.max, w.hp + 1);
+    if (item.kind === "shield") w.shield = Math.max(8, w.shield);
+    if (item.kind === "points") w.score += 500;
+    if (item.kind === "xp") w.xp += 4;
+    const [, color, label] = prizeArt[item.kind];
+    a.burst(w.x, w.y - 26, color, label, 9);
+    a.sound(700 + item.slot * 130, 0.13, 1320);
+  }
+  if (!w.cargo.length) delete w.cargo;
+}
+function paintCargo(c, item, t) {
+  const { x, y, weapon: id } = item;
+  const [icon, color, label] =
+    item.kind === "weapon"
+      ? [
+          ["L", "S", "M", "D", "ϟ"][id],
+          trails[id],
+          ["Laser", "Spread", "Missiles", "Dark Energy", "Lightning"][id],
+        ]
+      : prizeArt[item.kind];
+  disk(c, color + "44", x, y, 32 + Math.sin(t * 6) * 3);
+  disk(c, "#101936", x, y, 26);
+  disk(c, color, x, y, 23);
+  txt(c, icon, x, y, icon.length > 1 ? 17 : 26, "#121736");
+  rect(c, "#0d1638ef", x - 60, y + 25, 120, 28, 10);
+  txt(c, label, x, y + 39, 17, color);
+}
 function make(sky) {
   const weapons = [
     ["Laser", "Fires fast in a straight line"],
@@ -235,6 +330,19 @@ function make(sky) {
     };
   }
   const current = (w) => weapons[w.weapon ?? 0][0];
+  function equip(w, weapon) {
+    const active = arsenal(w);
+    if (active.includes(weapon)) w.ranks[weapon]++;
+    else active.push(weapon);
+    w.cooldowns = {};
+    w.weapon = weapon;
+    w.flash = 1.65;
+    w.upgrade =
+      current(w) +
+      " ★" +
+      rank(w) +
+      (stage(rank(w)) ? " · " + evolution(weapon, rank(w), sky) : "");
+  }
   return {
     camera: sky ? null : camera,
     zoom: sky ? null : zoom,
@@ -250,6 +358,15 @@ function make(sky) {
     },
     restore(w) {
       if (!sky) enter(w);
+      // Carry damage forward for aircraft from the old, higher HP curve.
+      else
+        for (const e of w.enemies) {
+          const cap = skyHealth(e.kind, w.round, w.level);
+          if (e.max > cap) {
+            e.hp = cap * (e.hp / e.max);
+            e.max = cap;
+          }
+        }
       w.ranks ??= [1, 1, 1, 1, 1];
       // Prior saves identify the equipped weapon and previously ranked weapons.
       w.loadout ??= [
@@ -280,7 +397,7 @@ function make(sky) {
     title: sky ? "Skywatch 88" : "Glow Grove",
     genre: sky ? "VERTICAL SHOOTER" : "SURVIVAL",
     help: sky
-      ? "Weapons fire together. Drag or use arrows to fly. Pulse clears bullets. Four lives, two hits each. Lose a life and weapons drop one rank."
+      ? "Weapons fire together. Drag or use arrows to fly. Pulse clears bullets. Four lives, two hits each. Losing a life costs one weapon rank. Every third wave, beat the boss for four automatic pickups including a random weapon."
       : "Weapons fire together. Each lost heart costs a rank. Hold or drag to travel. Use Map to find green springs and Zoom to see farther. Collect stars, fire Pulse and defeat each boss.",
     buttons: [
       ...(sky
@@ -357,21 +474,16 @@ function make(sky) {
     },
     chooseWeapon(w, i) {
       const { weapon } = w.offer[i];
-      const active = arsenal(w);
-      if (active.includes(weapon)) w.ranks[weapon]++;
-      else active.push(weapon);
-      w.cooldowns = {};
-      w.weapon = weapon;
-      w.flash = 1.65;
-      w.upgrade =
-        current(w) +
-        " ★" +
-        rank(w) +
-        (stage(rank(w)) ? " · " + evolution(weapon, rank(w), sky) : "");
+      equip(w, weapon);
     },
     tick(w, a, d) {
+      if (w.gate || w.over) return;
       const s = w.skills,
-        pressure = 1 + Math.min(0.55, (w.level - 1) * 0.035);
+        pressure =
+          1 +
+          (sky
+            ? Math.min(0.32, (w.level - 1) * 0.022)
+            : Math.min(0.55, (w.level - 1) * 0.035));
       w.time += d;
       if (sky) {
         w.chainTime = Math.max(0, (w.chainTime || 0) - d);
@@ -396,11 +508,14 @@ function make(sky) {
       w.x = clamp(w.x + dx * speed, 24, sky ? 696 : width - 24);
       w.y = clamp(w.y + dy * speed, sky ? 70 : 92, sky ? 451 : height - 26);
       if (!sky) gather(w, a);
+      if (sky && w.cargo) flyCargo(w, a, d, equip);
       const quota = 9 + Math.min(26, w.round * 3);
       w.spawn -= d;
-      if (w.spawn <= 0 && w.born < quota && w.enemies.length < 23) {
+      if (!w.cargo && w.spawn <= 0 && w.born < quota && w.enemies.length < 23) {
         spawn(w, sky);
-        w.spawn = Math.max(0.24, (0.78 - 0.042 * w.round) / pressure);
+        w.spawn = sky
+          ? Math.max(0.4, (0.8 - 0.027 * w.round) / pressure)
+          : Math.max(0.24, (0.78 - 0.042 * w.round) / pressure);
       }
       if (
         w.born === quota &&
@@ -409,7 +524,7 @@ function make(sky) {
       ) {
         const [x, y] = sky ? [360, 80] : approach(w, 208);
         const hp = sky
-          ? 26 + w.round * 5 + w.level * 3
+          ? skyHealth(3, w.round, w.level)
           : 12 + w.round * 4 + w.level * 2;
         w.enemies.push({
           kind: 3,
@@ -465,7 +580,10 @@ function make(sky) {
         const boss = e.kind === 3;
         if (sky) {
           e.x = clamp(
-            e.x + Math.cos(e.phase * 2) * d * (boss ? 200 : 53),
+            e.x +
+              Math.cos(e.phase * 2) *
+                d *
+                (boss ? Math.min(165, 108 + 4 * w.round) : 53),
             26,
             694,
           );
@@ -502,7 +620,9 @@ function make(sky) {
           const n = !boss
             ? 1
             : sky
-              ? 7
+              ? w.round < 9
+                ? 5
+                : 7
               : pattern === 1
                 ? 12
                 : pattern === 2
@@ -525,7 +645,7 @@ function make(sky) {
             });
           }
           e.fire = boss
-            ? (sky ? 1.8 : 2.5) / pressure
+            ? (sky ? 2.1 : 2.5) / pressure
             : (e.kind === 1 ? 3.4 : 2.5) / pressure;
           if (!e.dash) delete e.aim;
         }
@@ -628,8 +748,11 @@ function make(sky) {
           );
           if (boss) a.cue?.("boom");
           else a.sound(280, 0.055, 91);
-          w.loot.push({ x: e.x, y: e.y, n: boss ? 4 : 1 });
-          if (w.loot.length > 24) w.loot.shift();
+          if (sky && boss) dropCargo(w, e);
+          else {
+            w.loot.push({ x: e.x, y: e.y, n: boss ? 4 : 1 });
+            if (w.loot.length > 24) w.loot.shift();
+          }
         }
         if (e.hp <= 0 || (sky && e.y > 517)) w.enemies.splice(i, 1);
       }
@@ -669,7 +792,7 @@ function make(sky) {
         if (sky && l.y > 510) w.loot.splice(i, 1);
       }
       const need = xpNeeded(w.level);
-      if (w.xp >= need) {
+      if (!w.cargo && w.xp >= need) {
         w.xp -= need;
         w.level++;
         w.offer = draft(w);
@@ -923,6 +1046,11 @@ function make(sky) {
           10,
           4,
         );
+      }
+      if (sky && w.cargo) {
+        for (const item of w.cargo) paintCargo(c, item, t);
+        rect(c, "#11132ae8", 176, 53, 368, 36, 12);
+        txt(c, "BOSS REWARDS  ·  Auto collect", 360, 71, 19, "#ffe784");
       }
       if (w.flash > 0) {
         rect(c, "#11132aec", 144, (w.viewHeight || 480) - 59, 432, 40, 14);
