@@ -49,7 +49,7 @@ export default function ProductHubHomepage({
           />
           <a className="arc-try" href="#games">
             <Play size={17} fill="currentColor" aria-hidden="true" />
-            {ja ? "コードなしで遊ぶ" : "Play without a code"}
+            {ja ? "3分間の体験版を試す" : "Try the 3-minute demo"}
           </a>
         </div>
         <img
@@ -68,8 +68,8 @@ export default function ProductHubHomepage({
           </h2>
           <p>
             {ja
-              ? "サンプル問題で今すぐスタート。登録は不要です。"
-              : "Jump in with sample questions. No account needed."}
+              ? "このブラウザで一度だけ、全ゲーム合わせて3分間体験できます。授業では先生のコードで参加してください。"
+              : "One 3-minute demo per browser, shared across all five games. Use a class code for full play."}
           </p>
           <div className="arc-grid">
             {games.map(([id, title, genre, japanese]) => (

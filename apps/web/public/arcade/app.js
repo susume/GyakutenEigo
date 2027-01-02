@@ -1,7 +1,8 @@
 import { fightCover } from "./ring.js";
 import { mountSolo, alignStreaks, chooseQuestion } from "./session.js";
 import { cover } from "./studio.js";
-const demo = new URLSearchParams(location.search).get("demo") === "1";
+const params = new URLSearchParams(location.search);
+const demo = params.get("demo") === "1" && !params.has("unit");
 
 import {
   catalog,
@@ -241,7 +242,7 @@ document.querySelector("form").onsubmit = async (e) => {
 };
 
 const games = catalog.map((g) => ({ ...g }));
-const cacheName = "gyakuten-arcade-20";
+const cacheName = "gyakuten-arcade-21";
 const installed = new Set();
 const gameURL = (g) => new URL("./" + g.id + ".js", import.meta.url).href;
 async function cachedGames() {
@@ -282,6 +283,8 @@ async function openGame(i, control) {
     }
     await loadModule(i);
     if (!control.isConnected) return;
+    if (demo && !(await allowDemo())) return;
+    if (!control.isConnected) return;
     state.games[game.slot] ??= game.start();
     active = i;
     state.lastGame = game.id;
@@ -311,7 +314,8 @@ function showLibrary() {
   button(
     top,
     "Practise English",
-    () => {
+    async () => {
+      if (demo && !(await allowDemo())) return;
       main.replaceChildren();
       quiz();
     },
@@ -437,7 +441,7 @@ function render() {
     },
     "quiet",
   );
-  add(main, "h1", demo ? "Practice Arcade" : unit.title);
+  add(main, "h1", demo ? "Arcade demo" : unit.title);
   const done = mastered(unit, state);
   const pct = Math.floor((done * 100) / unit.questions.length);
   add(
@@ -576,15 +580,103 @@ async function recent() {
     "quiet",
   );
 }
+// A single, device-local preview window for all games and standalone quizzes.
+// One read/write transaction serializes simultaneous starts across tabs.
+const previewMs = 3 * 60 * 1000;
+let deadline,
+  timer,
+  ended = false;
+
+function previewDeadline(start) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("records", "readwrite");
+    const records = tx.objectStore("records");
+    const key = "arcade-preview-end-v1";
+    const request = records.get(key);
+    let end;
+    request.onsuccess = () => {
+      end = request.result;
+      if (start && end === undefined) {
+        end = Date.now() + previewMs;
+        records.add(end, key);
+      }
+    };
+    tx.oncomplete = () => resolve(end);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+function endDemo() {
+  if (ended) return;
+  ended = true;
+  clearInterval(timer);
+  $("demo-clock").hidden = true;
+  const stop = unmount;
+  unmount = undefined;
+  active = undefined;
+  document.body.classList.remove("playing");
+  main.replaceChildren();
+  const dialog = $("demo-end");
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    location.replace("./");
+  });
+  dialog.showModal();
+  stop?.();
+}
+
+function updateClock() {
+  if (ended || deadline === undefined) return;
+  const left = deadline - Date.now();
+  if (!Number.isFinite(left) || left <= 0 || left > previewMs) return endDemo();
+  const seconds = Math.ceil(left / 1000);
+  const clock = $("demo-clock");
+  clock.hidden = false;
+  clock.textContent =
+    "Demo · 体験版　" +
+    Math.floor(seconds / 60) +
+    ":" +
+    String(seconds % 60).padStart(2, "0");
+  clock.classList.toggle("urgent", seconds <= 30);
+}
+
+async function allowDemo(start = true) {
+  if (ended) return false;
+  try {
+    deadline = await previewDeadline(start);
+  } catch {
+    demoUnavailable();
+    return false;
+  }
+  updateClock();
+  if (!ended && deadline !== undefined && !timer)
+    timer = setInterval(updateClock, 500);
+  return !ended;
+}
+
+function demoUnavailable() {
+  ended = true;
+  main.replaceChildren();
+  add(
+    main,
+    "p",
+    "The demo needs browser storage and game files. Check your settings and connection.",
+  ).role = "alert";
+  add(main, "a", "Enter a class code · コードで参加", "try").href = "./";
+  add(main, "a", "Teacher registration · 先生の新規登録", "try").href =
+    "/teacher/home?auth=signup";
+}
+
 async function practiceSession() {
+  db = await openDB();
+  if (!(await allowDemo(false))) return;
+  window.addEventListener("pageshow", updateClock);
+  document.addEventListener("visibilitychange", updateClock);
   const { practice } = await import("./practice.js");
   unit = practice;
   code = "Sample questions";
   alias = "Practice";
-  try {
-    db = await openDB();
-    state = await storage("practice-v1");
-  } catch {}
+  state = await storage("practice-v1");
   state ??= {
     attempts: 0,
     correct: 0,
@@ -595,15 +687,12 @@ async function practiceSession() {
   };
   alignStreaks(unit, state);
   await cachedGames().catch(() => {});
-  notice("Practice · device only");
+  if (ended) return;
+  notice("One 3-minute demo · 全ゲーム合計3分");
   render();
   const requested = new URLSearchParams(location.search).get("game");
   const index = games.findIndex((game) => game.id === requested);
   if (index >= 0) main.querySelectorAll(".feature")[index]?.click();
 }
-if (demo)
-  practiceSession().catch(() => {
-    $("join").hidden = false;
-    notice("Could not open practice. Please reload online.");
-  });
+if (demo) practiceSession().catch(demoUnavailable);
 else recent().catch(() => {});

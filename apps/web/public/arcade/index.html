@@ -22,6 +22,25 @@
       <small id="status" role="status"></small>
       <a href="./">Arcade</a>
     </header>
+    <div id="demo-clock" role="timer" hidden></div>
+    <dialog id="demo-end" aria-labelledby="demo-title">
+      <h1 id="demo-title" tabindex="-1" autofocus>Demo complete!</h1>
+      <p>
+        Want to use these games in class? Create a study set, assign it and
+        share the code with your students.
+      </p>
+      <p lang="ja">
+        体験版は終了しました。先生は学習セットを作成して、参加コードを配りましょう。
+      </p>
+      <a class="register" href="/teacher/home?auth=signup"
+        >I’m a teacher<br />Register &amp; set up a game<br /><small lang="ja"
+          >先生の新規登録・ゲーム設定</small
+        ></a
+      >
+      <a href="/teacher/home">Teacher login · 先生ログイン</a>
+      <a class="join-class" href="./">Enter a class code · コードで参加</a>
+      <a href="/">Home · ホーム</a>
+    </dialog>
     <main id="main">
       <section id="join">
         <div class="intro">
@@ -77,7 +96,7 @@
             <button>Enter Arcade · 参加する →</button>
           </form>
           <a class="try" href="./?demo=1"
-            >Play without a code · おためしプレイ</a
+            >Try the 3-minute demo · 3分間の体験版</a
           >
         </div>
       </section>
