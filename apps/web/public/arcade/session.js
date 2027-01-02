@@ -133,8 +133,10 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     "quiet",
   );
   const canvas = make(root, "canvas");
+  const baseHeight = game.height ?? 480;
+  if (game.height) root.style.setProperty("--game-ratio", 720 / baseHeight);
   canvas.width = 1080;
-  canvas.height = 720;
+  canvas.height = baseHeight * 1.5;
   canvas.setAttribute("aria-label", game.title);
   const c = canvas.getContext("2d");
   c.scale(1.5, 1.5);
@@ -145,11 +147,11 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       const width = root.getBoundingClientRect().width;
       let h = Math.round(
         Math.min(
-          1020,
+          game.height ? 1160 : 1020,
           Math.max(480, ((innerHeight - 184) * 720) / Math.max(1, width)),
         ),
       );
-      if (game.portrait && h < 750) h = 480;
+      if (game.portrait && h < 840) h = baseHeight;
       const ratio = width < 600 ? 1 : 1.5;
       Object.defineProperty(w, "viewHeight", {
         value: h,
@@ -272,7 +274,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       dialog(
         "CORRECT  ✓",
         gate.title,
-        [gate.explanation, "Choose a weapon to resume."]
+        [gate.explanation, "Add a weapon or upgrade one. All fire together."]
           .filter(Boolean)
           .join(" "),
       );
@@ -297,7 +299,9 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
       q.prompt,
       gate.options
         ? "Answer correctly, then choose a weapon."
-        : "Answer correctly to continue.",
+        : gate.restock
+          ? "Answer correctly for +1 of every food."
+          : "Answer correctly to continue.",
     );
     const list = make(overlay, "div", "", "solo-answers");
     for (const i of order)
@@ -308,6 +312,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         recordAnswer(state, index, ok, unit);
         if (ok) {
           gate.earned = true;
+          if (gate.restock) game.completeRestock(w);
           if (gate.options && q.explanation) gate.explanation = q.explanation;
           sound(560, 0.16, 1400);
         } else sound(340, 0.14, 150);
@@ -316,7 +321,11 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
         if (ok && gate.options) return question();
 
         dialog(
-          ok ? "CORRECT  ✓" : "REVIEW · もう一度",
+          ok
+            ? gate.restock
+              ? "RESTOCKED · +1 EACH"
+              : "CORRECT  ✓"
+            : "REVIEW · もう一度",
           q.choices[q.answer],
           q.explanation ||
             (!ok ? "Try the next question. Your game is paused." : ""),
@@ -366,7 +375,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
     const r = canvas.getBoundingClientRect();
     return [
       ((e.clientX - r.left) * 720) / r.width,
-      ((e.clientY - r.top) * (w.viewHeight || 480)) / r.height,
+      ((e.clientY - r.top) * (w.viewHeight || baseHeight)) / r.height,
     ];
   }
   listen(canvas, "pointerdown", (e) => {

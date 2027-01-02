@@ -52,15 +52,22 @@ const power = (w, type) =>
   0.22 * Math.min(5, w.skills[2]) +
   0.34 * (1 - Math.pow(0.8, rank(w, type) - 1));
 // The central projectile keeps its aim. Side shots add coverage, not full copies of damage.
-function shoot(w, sky, angle) {
-  const type = w.weapon ?? 0,
-    ring = type === 4 && !sky,
+function arsenal(w) {
+  return (w.loadout ??= [w.weapon ?? 0]);
+}
+function shoot(w, sky, angle, type) {
+  const ring = type === 4 && !sky,
     extra = Math.min(3, w.skills[0]);
   const step = stage(rank(w, type));
   const baseCount = (ring ? 8 : type === 1 ? 3 : 1) + extra;
   const added =
     ring || type === 1 || type === 2 ? Math.max(0, step - 1) * 2 : 0;
   const n = baseCount + added;
+  // Offset the origins so stacked beams remain readable.
+  const guns = arsenal(w);
+  const muzzle = (guns.indexOf(type) - (guns.length - 1) / 2) * 9;
+  const x = w.x - Math.sin(angle) * muzzle,
+    y = w.y + Math.cos(angle) * muzzle;
   const speed = [550, 490, 340, 415, sky ? 860 : 440][type];
   for (let i = 0; i < n; i++) {
     const offset = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
@@ -75,8 +82,8 @@ function shoot(w, sky, angle) {
           ? fan
           : offset * (type === 2 && added ? 0.48 : sky ? 0.155 : 0.21));
     const b = {
-      x: w.x,
-      y: w.y,
+      x,
+      y,
       vx: Math.cos(r) * speed,
       vy: Math.sin(r) * speed,
       type,
@@ -96,9 +103,14 @@ function shoot(w, sky, angle) {
   const interval = sky
     ? [0.235, 0.32, 0.48, 0.58, 0.58]
     : [0.18, 0.265, 0.39, 0.47, 0.31];
-  w.fire =
-    interval[type] / (1 + (sky ? 0.08 : 0.12) * Math.min(4, w.skills[1]));
-  if (w.shots.length > 40) w.shots.splice(0, w.shots.length - 40);
+  // Let every weapon fire independently while limiting total projectile density.
+  const size = arsenal(w).length;
+  const cap = size === 1 ? 40 : 96;
+  if (w.shots.length > cap) w.shots.splice(0, w.shots.length - cap);
+  return (
+    (interval[type] * (1 + 0.27 * (size - 1))) /
+    (1 + (sky ? 0.08 : 0.12) * Math.min(4, w.skills[1]))
+  );
 }
 function strike(w, sky, b, e) {
   const id = b.type ?? 0;
@@ -112,12 +124,17 @@ function strike(w, sky, b, e) {
     : 1;
   // Keep a single laser hit lethal against the weakest aircraft, but limit
   // stacked damage and overlapping fan shots against heavy targets.
-  const damage = sky
-    ? (id === 4 ? 2 : base) *
-      (1 + 0.55 * (power(w, id) - 1)) *
-      (b.side ? side * 0.6 : 1)
-    : base * power(w, id) * side;
-  e.hp -= damage * (b.share ?? 1);
+  const damage =
+    (sky
+      ? (id === 4 ? 2 : base) *
+        (1 + 0.55 * (power(w, id) - 1)) *
+        (b.side ? side * 0.6 : 1)
+      : base * power(w, id) * side) /
+    (1 + 0.085 * (arsenal(w).length - 1));
+  e.hp -=
+    sky && !b.side && e.max === 1
+      ? Math.max(1, damage)
+      : damage * (b.share ?? 1);
   if (id === 3)
     for (const other of w.enemies) {
       const r = dist(other, b);
@@ -160,9 +177,13 @@ function respawn(w) {
   w.cool = 0;
   w.chain = 0;
 }
+function loseRanks(w) {
+  w.ranks = w.ranks.map((r) => Math.max(1, r - 1));
+}
 function losePlane(w) {
   w.lives--;
-  w.ranks = w.ranks.map((r) => Math.max(1, r - 1));
+  loseRanks(w);
+  w.cooldowns = {};
   for (let i = 0; i < 3; i++) w.skills[i] = Math.max(0, w.skills[i] - 1);
   if (!w.lives) {
     w.over = "Out of lives";
@@ -171,8 +192,7 @@ function losePlane(w) {
   respawn(w);
   w.flash = 2;
   w.upgrade =
-    "Life lost · Weapon ★" +
-    rank(w) +
+    "Life lost · Ranks down" +
     " · " +
     w.lives +
     (w.lives === 1 ? " life left" : " lives left");
@@ -197,10 +217,10 @@ function make(sky) {
     return {
       levelQuiz: true,
       title: "Level " + w.level,
-      options: w.offer.map(({ weapon }, i) =>
-        i === 2
+      options: w.offer.map(({ weapon }) =>
+        arsenal(w).includes(weapon)
           ? [
-              "Keep " + weapons[weapon][0],
+              "Upgrade " + weapons[weapon][0],
               "★" +
                 rank(w, weapon) +
                 " → ★" +
@@ -210,7 +230,7 @@ function make(sky) {
                   ? evolution(weapon, rank(w, weapon) + 1, sky)
                   : "More damage"),
             ]
-          : weapons[weapon],
+          : ["Add " + weapons[weapon][0], weapons[weapon][1]],
       ),
     };
   }
@@ -223,6 +243,13 @@ function make(sky) {
     restore(w) {
       if (!sky) enter(w);
       w.ranks ??= [1, 1, 1, 1, 1];
+      // Prior saves identify the equipped weapon and previously ranked weapons.
+      w.loadout ??= [
+        ...new Set([
+          w.weapon ?? 0,
+          ...w.ranks.flatMap((n, i) => (n > 1 ? [i] : [])),
+        ]),
+      ];
       if (sky && w.lives == null) {
         w.lives = w.over ? 0 : 4;
         w.max = 2;
@@ -245,8 +272,8 @@ function make(sky) {
     title: sky ? "Skywatch 88" : "Glow Grove",
     genre: sky ? "VERTICAL SHOOTER" : "SURVIVAL",
     help: sky
-      ? "Drag or use arrows to fly. Pulse clears bullets. Four lives, two hits each. Lose a life and weapons drop one rank."
-      : "Hold or drag to travel. Use Map to find green springs and Zoom to see farther. Collect stars, fire Pulse and defeat each boss.",
+      ? "Weapons fire together. Drag or use arrows to fly. Pulse clears bullets. Four lives, two hits each. Lose a life and weapons drop one rank."
+      : "Weapons fire together. Each lost heart costs a rank. Hold or drag to travel. Use Map to find green springs and Zoom to see farther. Collect stars, fire Pulse and defeat each boss.",
     buttons: [
       ...(sky
         ? []
@@ -277,7 +304,7 @@ function make(sky) {
       shield: 1.2,
       cool: 0,
       pulse: 0,
-      fire: 0,
+      cooldowns: {},
       spawn: 0.2,
       level: 1,
       xp: 0,
@@ -289,9 +316,9 @@ function make(sky) {
       loot: [],
     }),
     status: (w) =>
-      current(w) +
-      " ★" +
-      rank(w) +
+      arsenal(w)
+        .map((id) => weapons[id][0] + " ★" + rank(w, id))
+        .join(" · ") +
       " · " +
       w.xp +
       "/" +
@@ -322,8 +349,10 @@ function make(sky) {
     },
     chooseWeapon(w, i) {
       const { weapon } = w.offer[i];
-      const keep = weapon === (w.weapon ?? 0);
-      if (keep) w.ranks[weapon]++;
+      const active = arsenal(w);
+      if (active.includes(weapon)) w.ranks[weapon]++;
+      else active.push(weapon);
+      w.cooldowns = {};
       w.weapon = weapon;
       w.flash = 1.65;
       w.upgrade =
@@ -331,7 +360,6 @@ function make(sky) {
         " ★" +
         rank(w) +
         (stage(rank(w)) ? " · " + evolution(weapon, rank(w), sky) : "");
-      w.fire = 0;
     },
     tick(w, a, d) {
       const s = w.skills,
@@ -389,8 +417,14 @@ function make(sky) {
         w.born++;
         a.burst(x, y + 40, "#ffda76", "BOSS!", 20);
       }
-      w.fire -= d;
-      if (w.fire <= 0 && (sky || w.enemies.length)) {
+      const active = arsenal(w);
+      w.cooldowns ??= {};
+      let ready = false;
+      for (const id of active) {
+        w.cooldowns[id] = (w.cooldowns[id] ?? 0) - d;
+        if (w.cooldowns[id] <= 0) ready = true;
+      }
+      if (ready && (sky || w.enemies.length)) {
         let angle = -Math.PI / 2;
         if (!sky) {
           const e = w.enemies.reduce((p, q) =>
@@ -398,13 +432,21 @@ function make(sky) {
           );
           angle = Math.atan2(e.y - w.y, e.x - w.x);
         }
-        shoot(w, sky, angle);
-        a.cue?.("fire", w.weapon ?? 0, stage(rank(w)));
+        for (const id of active) {
+          if (w.cooldowns[id] > 0) continue;
+          w.cooldowns[id] = shoot(w, sky, angle, id);
+          a.cue?.("fire", id, stage(rank(w, id)));
+        }
       }
       const hurt = () => {
         if (w.shield > 0) return;
         w.hp--;
         if (sky) w.chain = 0;
+        else if (w.ranks.some((n) => n > 1)) {
+          loseRanks(w);
+          w.flash = 1.25;
+          w.upgrade = "Heart lost · Weapon ranks down";
+        }
         w.shield = 1.45;
         a.hit();
         a.burst(w.x, w.y, "#ff829c", "−1");
@@ -886,8 +928,24 @@ function make(sky) {
         txt(c, "×" + w.lives, 103, 20, 18, "#cafffa");
       } else txt(c, "♥ " + w.hp + " / " + w.max, 20, 19, 21, "#ff91ab", "left");
       txt(c, "W" + w.round, 150, 20, 17);
-      txt(c, current(w), 237, 20, 15, trails[w.weapon ?? 0]);
-      txt(c, "★" + tier, 331, 20, 17, "#ffdc68");
+      const rack = arsenal(w);
+      if (rack.length === 1) {
+        txt(c, current(w), 237, 20, 15, trails[w.weapon ?? 0]);
+        txt(c, "★" + tier, 331, 20, 17, "#ffdc68");
+      } else
+        rack.forEach((id, i) => {
+          const x = 180 + (i * 180) / rack.length;
+          const color = trails[id];
+          rect(c, color + "33", x, 5, 180 / rack.length - 3, 32, 6);
+          txt(
+            c,
+            ["L", "S", "M", "D", sky ? "⚡" : "W"][id] + rank(w, id),
+            x + 90 / rack.length - 1,
+            21,
+            rank(w, id) > 9 ? 13 : 16,
+            color,
+          );
+        });
       txt(c, "LV " + w.level, 392, 20, 16, "#fff699");
       rect(c, "#43416a", 428, 14, 105, 11, 6);
       rect(

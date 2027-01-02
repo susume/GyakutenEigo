@@ -344,7 +344,7 @@ details code {
 }
 .solo {
   margin: auto;
-  width: min(97vw, 1060px, calc((100dvh - 168px) * 1.5));
+  width: min(97vw, 1060px, calc((100dvh - 168px) * var(--game-ratio, 1.5)));
   min-width: min(97vw, 460px);
   position: relative;
   user-select: none;
@@ -487,7 +487,7 @@ details code {
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .solo {
-    width: min(98vw, calc((100dvh - 96px) * 1.5));
+    width: min(98vw, calc((100dvh - 96px) * var(--game-ratio, 1.5)));
     min-width: 0;
   }
   .solo nav {

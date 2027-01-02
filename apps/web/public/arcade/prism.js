@@ -1,12 +1,12 @@
 import { arena } from "./ring.js";
 import { rect, txt, star, colors, poly } from "./studio.js";
 const W = 10,
-  H = 15,
+  H = 20,
   S = 30;
 function layout(w) {
-  const h = w.viewHeight || 480,
-    tall = h >= 750;
-  const size = tall ? Math.floor((h * 0.59 - 16) / H) : S;
+  const h = w.viewHeight || 630,
+    tall = h >= 840;
+  const size = tall ? Math.floor((h * 0.66 - 16) / H) : S;
   const x = tall ? 360 - (size * W) / 2 : 18,
     y = tall ? h - size * H - 10 : 15;
   return {
@@ -17,7 +17,7 @@ function layout(w) {
     y,
     left: tall ? x / 2 : 408,
     right: tall ? 720 - x / 2 : 632,
-    top: tall ? y + 62 : 354,
+    top: tall ? y + 62 : 422,
   };
 }
 const rivals = ["Pepper", "Boulder", "Flash", "Onyx", "Blaze", "Storm"];
@@ -294,6 +294,7 @@ export const prism = {
   title: "Prism Drop",
   genre: "PUZZLE FIGHTER",
   portrait: true,
+  height: 630,
   help: "Fill a row for 24 damage and 10 guard. Have 10 guard when a rival strikes to block their special. Next shows the upcoming shape. Hold (C) saves or swaps once per drop. ← → move, ↑ rotates, Space drops.",
   buttons: [
     ["ArrowLeft", "◀"],
@@ -322,14 +323,18 @@ export const prism = {
       w.gate = null;
     }
     if (w.enemy == null) init(w);
+    if (w.board.length === 150) {
+      w.board = Array(50).fill(0).concat(w.board);
+      w.y += 5;
+    }
     if (w.board.length === 112) {
       const old = w.board;
       w.board = Array(W * H).fill(0);
       old.forEach((cell, i) => {
-        w.board[(1 + Math.floor(i / 8)) * W + 1 + (i % 8)] = cell;
+        w.board[(6 + Math.floor(i / 8)) * W + 1 + (i % 8)] = cell;
       });
       w.x++;
-      w.y++;
+      w.y += 6;
     }
     if (!w.bag) {
       // Upgrade pre-shape runs once. Keep the stack, score and fight progress.
@@ -451,7 +456,7 @@ export const prism = {
       star(c, (i * 137) % 720, (i * 431) % h, 2 + Math.sin(t + i), "#9885d84d");
     const scale = tall ? Math.min(1.75, (y - 14) / 300) : 0.94;
     c.save();
-    c.translate(tall ? 360 - scale * 200 : 333, tall ? 4 : 17);
+    c.translate(tall ? 360 - scale * 200 : 333, tall ? 4 : 52);
     c.scale(scale, scale);
     arena(c, w, t, attackPower(w), specialNotice(w));
     c.restore();
@@ -523,9 +528,9 @@ export const prism = {
       txt(c, "ROW", right, top + 245, 19, "#80ffda");
       txt(c, "+10 DEF", right, top + 275, 19);
     } else {
-      txt(c, w.wins + (w.wins === 1 ? " KO" : " KOs"), 520, 351, 18, "#ffdb69");
-      txt(c, w.rows + (w.rows === 1 ? " row" : " rows"), 520, 379, 16);
-      txt(c, "Each row gives 24 damage + 10 guard", 520, 442, 16, "#d0d5ff");
+      txt(c, w.wins + (w.wins === 1 ? " KO" : " KOs"), 520, 419, 18, "#ffdb69");
+      txt(c, w.rows + (w.rows === 1 ? " row" : " rows"), 520, 447, 16);
+      txt(c, "Each row gives 24 damage + 10 guard", 520, 545, 16, "#d0d5ff");
     }
   },
 };
