@@ -4,7 +4,7 @@ The teacher home panel assigns a snapshot of a teacher-owned text set. Scan its 
 
 ## Deployment
 
-Generate the Prisma client and deploy all three Arcade migrations using the existing pipeline on a staging database first. The server database role must have access to the RLS-enabled tables. Memory-only servers return 503. Publish the static frontend alongside the API. The public student app targets api.gyakuteneigo.com outside localhost and 127.0.0.1. For isolated testing use the localhost Vite proxy or configure a staging API in app.js before building. Bump the matching cache names in app.js and sw.js on each shell release. Close prior arcade tabs to activate an update. QuizStrike is unchanged as a fallback.
+Generate the Prisma client and deploy all three Arcade migrations using the existing pipeline on a staging database first. The server database role must have access to the RLS-enabled tables. Memory-only servers return 503. Publish the static frontend alongside the API. The public student app targets api.gyakuteneigo.com outside localhost and 127.0.0.1. For isolated testing use the localhost Vite proxy or configure a staging API in app.js before building. Bump the matching cache names in app.js and sw.js on each shell release. Close prior arcade tabs to activate an update.
 
 ## Student saves
 
@@ -18,11 +18,13 @@ Run `node --test scripts/arcade/*.test.mjs`. Test a text set with at least two q
 
 ## Solo games
 
-Use /arcade/?demo=1 for no-login practice with sample English and Japanese questions. Practice saves separately on the device and never posts results. Open each game online once before using it offline.
+Use /arcade/?demo=1 for a three-minute demo shared by all games in one browser with sample English and Japanese questions. Practice saves separately on the device and never posts results. Open each game online once before using it offline.
 
-Assigned units use the same five games with the teacher's questions. Glow Grove and Skywatch 88 pause for one question at each level-up before the weapon choice. Selecting a weapon resumes play immediately. Orchard Guard, Pudding Street and Prism Drop pause every 45 seconds of active play. The timer saves per game and stops during quizzes and pauses. Correct answers count toward mastery. Pudding Street also asks when restocking and resets the 45-second timer after a successful restock. A missed answer shows the correction before another attempt. Each game keeps its own progress. The five games use save slots 6 through 10. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
+Assigned units use the same six games with the teacher's questions. Glow Grove and Skywatch 88 pause for one question at each level-up before the weapon choice. Selecting a weapon resumes play immediately. Orchard Guard, Pudding Street, Prism Drop and Pond Hop pause every 45 seconds of active play. The timer saves per game and stops during quizzes and pauses. Correct answers count toward mastery. Pudding Street also asks when restocking and resets the 45-second timer after a successful restock. A missed answer shows the correction before another attempt. Each game keeps its own progress. The six games use save slots 6 through 11. Slots 0 through 5 are retired and must stay reserved to preserve existing saves.
 
 ### Balance and controls
+
+In Pond Hop, use the arrows, WASD or taps to reach the lotus flowers. The middle bank is a checkpoint. Three fireflies in one crossing restore one heart up to the three-heart limit. Each successive pond changes the currents and beetle speeds. Quiz breaks preserve hops and log positions.
 
 In Glow Grove, drag away from the hero or use WASD or the arrow keys to explore the 7200 × 4800 forest. The minimap shows springs in green, enemies in red, bosses in gold and the hero in white. Map pauses the action and shows the whole forest. Zoom switches between close and wide views. Each spring gives one heart or two XP once per wave. Watch the red attack line and sidestep. Every wave requires defeating a boss.
 

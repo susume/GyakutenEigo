@@ -5,6 +5,7 @@ export const catalog = [
   ["bistro", "Pudding Street", "Café management", "Run a ten-day café"],
   ["prism", "Prism Drop", "Puzzle fighter", "Clear rows & knock out rivals"],
   ["jet", "Skywatch 88", "Arcade shooter", "Battle waves of airships"],
+  ["pond", "Pond Hop", "River crossing", "Ride logs and catch fireflies"],
 ].map(([id, title, intro, art], i) => ({ id, title, intro, art, slot: 6 + i }));
 export const emptyGames = () =>
   Array(1 + Math.max(...catalog.map((g) => g.slot))).fill(null);

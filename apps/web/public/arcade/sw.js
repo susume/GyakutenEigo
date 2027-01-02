@@ -1,5 +1,5 @@
 // Cache only same-origin static code, never student responses or external games.
-const version = "gyakuten-arcade-21";
+const version = "gyakuten-arcade-22";
 const root = self.registration.scope;
 const shell = [
   "./",
@@ -18,7 +18,7 @@ const shell = [
   "woodland.js",
   "practice.js",
 ].map((path) => new URL(path, root).href);
-const modules = ["grove", "fort", "bistro", "prism", "jet"].map(
+const modules = ["grove", "fort", "bistro", "prism", "jet", "pond"].map(
   (id) => root + id + ".js",
 );
 const tracks = modules.map((url) => url.replace(/\.js$/, ".mp3"));

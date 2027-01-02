@@ -467,6 +467,7 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   else {
     dialog(game.genre, game.title, game.help);
     const instructions = {
+      pond: "矢印キーかタップでジャンプ。虫をよけ、丸太に乗ってピンクの花を目指そう。旗のある岸が中間地点。ホタルを3匹集めてゴールするとハートが1つ回復！45秒ごとに英語クイズが出るよ。",
       grove:
         "ドラッグで移動し、星を集めてボスを倒そう。武器は自動で発射。レベルアップ時に英語の問題に正解して武器を選ぼう。",
       jet: "ドラッグか矢印キーで移動。パルスで敵の弾を消せるよ。レベルアップ時に英語の問題に正解して武器を選ぼう。",
