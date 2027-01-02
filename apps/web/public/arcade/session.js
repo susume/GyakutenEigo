@@ -466,6 +466,22 @@ export function mountSolo(game, w, root, unit, state, save, exit) {
   if (w.gate || w.over) interrupt();
   else {
     dialog(game.genre, game.title, game.help);
+    const instructions = {
+      grove:
+        "ドラッグで移動し、星を集めてボスを倒そう。武器は自動で発射。レベルアップ時に英語の問題に正解して武器を選ぼう。",
+      jet: "ドラッグか矢印キーで移動。パルスで敵の弾を消せるよ。レベルアップ時に英語の問題に正解して武器を選ぼう。",
+      fort: "タワーを選び、道の外の草地に置こう。置いたタワーをタップして強化。12回の攻撃から門を守ろう。",
+      bistro:
+        "お客さんを選び、注文の順に料理を出そう。補充のクイズに正解すると全品が1つずつ増えるよ。",
+      prism:
+        "ブロックを動かして横一列をそろえると攻撃！回転と落下を使い、ホールドでブロックを1つ取っておこう。",
+    };
+    if (instructions[game.id]) {
+      const guide = make(overlay, "details", "", "game-guide");
+      guide.lang = "ja";
+      make(guide, "summary", "日本語で遊び方を見る");
+      make(guide, "p", instructions[game.id]);
+    }
     btn(overlay, w.started ? "Resume" : "Start playing", () => {
       w.started = true;
       resume();

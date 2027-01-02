@@ -206,7 +206,7 @@ export default function ArcadePanel({
         <>
           <hr />
           <select
-            aria-label="Assignments"
+            aria-label={ja ? "課題" : "Assignments"}
             disabled={busy}
             value={selected.code}
             style={{ maxWidth: "100%" }}
@@ -224,15 +224,26 @@ export default function ArcadePanel({
           <p>
             <QRCodeSVG value={link} size={160} marginSize={3} />
           </p>
-          <strong>{selected.code}</strong> · <a href={link}>{link}</a>
-          <p>
-            Goal {selected.goal}% · {selected.minCorrect} correct ·{" "}
-            {selected.dueAt && (
-              <>Due {new Date(selected.dueAt).toLocaleString()} · </>
-            )}{" "}
-            {modes[selected.pace ?? "balanced"].label} · {rows.length} synced
-            players · Self-reported practice only
-          </p>
+          <strong className="ge-unit-code">{selected.code}</strong>
+          <a href={link}>{link}</a>
+          {ja ? (
+            <p>
+              目標 {selected.goal}% · 最低正解数 {selected.minCorrect} ·{" "}
+              {selected.dueAt && (
+                <>期限 {new Date(selected.dueAt).toLocaleString("ja-JP")} · </>
+              )}
+              {rows.length}人が同期済み（自己申告の練習記録）
+            </p>
+          ) : (
+            <p>
+              Goal {selected.goal}% · {selected.minCorrect} correct ·{" "}
+              {selected.dueAt && (
+                <>Due {new Date(selected.dueAt).toLocaleString()} · </>
+              )}{" "}
+              {modes[selected.pace ?? "balanced"].label} · {rows.length} synced
+              players · Self-reported practice only
+            </p>
+          )}
           <button
             disabled={busy}
             onClick={() => void run(() => open(selected))}

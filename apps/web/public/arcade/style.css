@@ -718,3 +718,55 @@ body:not(.playing) :is(.medals, .tips) {
     padding: 17px;
   }
 }
+.playing .solo-modal:not([hidden]) {
+  font-family: Nunito, system-ui, sans-serif;
+  background: #fff7e9;
+  color: #221b49;
+  border: 3px solid #221b49;
+  box-shadow:
+    0 6px #221b49,
+    0 12px 60px #060b2380;
+}
+.solo-modal small {
+  color: #006d5b;
+  font-weight: 950;
+}
+.solo-modal h2 {
+  font-weight: 1000;
+}
+.solo-modal p {
+  color: #433957;
+  font-weight: 700;
+}
+.solo-modal button {
+  border: 2px solid #221b49;
+  font-weight: 900;
+}
+.solo-modal > button:not(.quiet) {
+  background: #ffbf3e;
+  color: #221b49;
+  box-shadow: 0 3px #221b49;
+}
+.solo-modal .solo-answers button {
+  background: white;
+  color: #221b49;
+  box-shadow: 0 2px #221b49;
+}
+.solo-modal .solo-answers button:is(:hover, :focus-visible) {
+  background: #cbf4e5;
+  filter: none;
+}
+.solo-modal .game-guide {
+  background: #e5dcff;
+  border-radius: 12px;
+  padding: 10px;
+  text-align: left;
+  font-size: 14px;
+}
+.solo-modal .game-guide summary {
+  font-weight: 900;
+  cursor: pointer;
+}
+.solo-modal .game-guide p {
+  margin: 8px 0 0;
+}

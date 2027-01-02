@@ -777,3 +777,55 @@ body[data-theme] .ge-site .speaking-join-page button.speaking-primary-button {
     padding: 15px 0 28px;
   }
 }
+@media (min-width: 801px) {
+  .ge-site .speaking-app .speaking-join-page .speaking-join-layout {
+    display: grid;
+    max-width: 1050px;
+    grid-template-columns: 1fr 1fr;
+    gap: 5%;
+  }
+}
+body[data-theme] .ge-site .speaking-app .arc-header .arc-login,
+body[data-theme] .ge-site .speaking-app .arc-header .arc-menu {
+  background: #221b49;
+  color: white;
+  border: 2px solid #221b49;
+}
+body[data-theme]
+  .ge-site
+  .speaking-app
+  .speaking-join-page
+  .speaking-form-card
+  button.speaking-primary-button {
+  background: #ffbf3e;
+  color: #221b49;
+  border: 2px solid #221b49;
+  box-shadow: 0 3px #221b49;
+}
+body[data-theme] .ge-site .speaking-app .arc-header .arc-brand svg {
+  color: #221b49;
+}
+@media (max-width: 520px) {
+  .ge-site .ge-teacher-brand {
+    font-size: 18px;
+  }
+  body[data-theme] .ge-site .dashboard-account-area .ge-language-picker svg {
+    display: none;
+  }
+  body[data-theme] .ge-site .dashboard-account-area .ge-language-picker select {
+    min-width: 0;
+    padding: 4px;
+  }
+}
+/* Speaking's older button skins use important gradients. */
+.ge-site .speaking-join-page .speaking-form-card button.speaking-primary-button {
+  background: #ffbf3e !important;
+  color: #221b49 !important;
+  text-shadow: none;
+}
+.ge-site .ge-units .ge-unit-code {
+  display: block;
+  font: 1000 clamp(21px, 3vw, 34px) Nunito, system-ui, sans-serif;
+  letter-spacing: .08em;
+  color: #007463;
+}
